@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clase HDFS y Spark</title>
+<meta name="claude:search" content="Presentación web interactiva para una clase universitaria sobre HDFS y Apache Spark en Ciencia de Datos. Incluye vocabulario desde cero, simulador de bloques y réplicas con fallas de DataNodes, escritura en tubería, archivos pequeños, linaje de RDD, transformaciones y acciones, constructor de planes con etapas, cache, particiones, CSV frente a Parquet, código PySpark y ticket de salida. Se navega como un deck de diapositivas con temporizador y vista general.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE  aula universitaria: clara, ordenada, con momentos de juego
+   IDEA   una sala de clasificación: los datos entran en fragmentos, se reparten por mesas y salen resumidos
+   PICTURE la tubería Map -> Shuffle -> Reduce en la portada y el simulador que la ejecuta con texto real
+   COLOUR tierra clara, tinta azul petróleo; Map azul mar, Shuffle magenta, Reduce marrón; cada fase conserva su color
+   TYPE   Overpass 800 para títulos, Overpass para texto, Overpass Mono solo para código
+   LAYOUT barra superior, diapositiva al centro (máx. 1180px), navegación por secciones abajo; todo se apila bajo 600px */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf2,#0d1c24);--pan:light-dark(#ffffff,#13262f);--sun:light-dark(#eef0e4,#0a161c);
+--ink:light-dark(#13242e,#e6f0f3);--soft:light-dark(#4a5b66,#a9bcc5);--faint:light-dark(#6e7d86,#7f949e);--line:light-dark(#d9ddd0,#24404c);
+--map:light-dark(#1a7fa0,#5fc0de);--map-s:light-dark(#d8eef5,#133846);
+--shu:light-dark(#c4106f,#f06aae);--shu-s:light-dark(#fbe0ee,#3a1529);
+--red:light-dark(#a8551b,#e39a5f);--red-s:light-dark(#f5e4d6,#3a2414);
+--ok:light-dark(#2d7a46,#74d197);--ok-s:light-dark(#dcefe2,#16301f);--bad:light-dark(#b3261e,#f08a7f);--bad-s:light-dark(#f7e0dd,#3a1d1a);
+--on:light-dark(#ffffff,#0d1c24);--sh:0 10px 28px light-dark(rgba(19,36,46,.12),rgba(0,0,0,.45))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 Overpass,'Segoe UI',system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol{margin:0}ul,ol{padding-left:1.15em}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+code,pre,.mono{font-family:'Overpass Mono',ui-monospace,Menlo,monospace}
+:focus-visible{outline:3px solid var(--tp,var(--map));outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100%;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px max(16px,2vw);background:var(--pan);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{width:32px;height:32px;flex:none}
+.brand b{display:block;font-weight:800;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand span{display:block;font-size:13px;color:var(--faint);line-height:1.2}
+@media(max-width:600px){.tools{gap:4px}.ib{min-width:38px;padding:0 8px}.brand span,#tMini{display:none}.brand b{white-space:normal;font-size:14px}}
+.tools{display:flex;gap:6px}
+.ib{height:40px;min-width:40px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--pan);display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:var(--soft)}
+.ib:hover{background:var(--sun);color:var(--ink)}
+.ib[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ib svg{width:18px;height:18px}
+.stage{flex:1;overflow-y:auto;overflow-x:hidden;position:relative}
+.slide{min-height:100%;display:flex;flex-direction:column;justify-content:center;padding:clamp(20px,3.5vw,44px) max(16px,4vw)}
+.slide.wide{justify-content:flex-start}
+.inner{width:100%;max-width:1180px;margin:0 auto}
+.inner>*{animation:up .5s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i,0)*60ms)}
+@keyframes up{from{opacity:0;translate:0 14px}to{opacity:1;translate:0 0}}
+.kick{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;color:var(--tp);margin-bottom:8px}
+.kick i{width:12px;height:12px;border-radius:3px;background:var(--tp)}
+h1.t{font-weight:800;font-size:clamp(30px,1.4rem + 2vw,46px);line-height:1.06;letter-spacing:-.02em;text-wrap:balance;margin-bottom:10px}
+.lede{font-size:clamp(17px,1rem + .3vw,20px);color:var(--soft);max-width:66ch;margin-bottom:22px;text-wrap:pretty}
+.body{display:flex;flex-direction:column;gap:18px}
+.hl{color:var(--tp);font-weight:800}
+.src{font-size:13px;color:var(--faint)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid transparent;background:var(--tp,var(--ink));color:var(--on);font-weight:800;font-size:15px}
+.btn.gh{background:var(--pan);border-color:var(--line);color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn svg{width:16px;height:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.panel{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.card h3{font-weight:800;font-size:19px;line-height:1.2}
+.card p,.card li{color:var(--soft);font-size:16px}
+.card .tg{font-size:14px;font-weight:600;color:var(--tp)}
+.xc{cursor:pointer;transition:translate .2s,box-shadow .2s,border-color .2s;border:2px solid var(--line);text-align:left}
+.xc:hover{translate:0 -3px;box-shadow:var(--sh)}
+.xc.on{border-color:var(--tp);box-shadow:var(--sh);background:color-mix(in srgb,var(--tp) 8%,var(--pan))}
+.det{display:flex;flex-direction:column;gap:10px;animation:up .35s}
+.det h3{font-weight:800;font-size:22px;color:var(--tp)}
+.dr{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;font-size:16px}
+.dr b{font-size:14px;color:var(--faint);padding-top:2px}
+.dr span{color:var(--ink)}
+.dr ul{display:flex;flex-direction:column;gap:3px}
+@media(max-width:600px){.dr{grid-template-columns:1fr;gap:2px}}
+.hint{font-size:14px;font-weight:600;color:var(--tp);display:flex;align-items:center;gap:8px}
+.hint::before{content:'';width:9px;height:9px;border-radius:99px;background:var(--tp)}
+.disc{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;justify-content:space-between;padding:16px 20px;border-radius:16px;background:color-mix(in srgb,var(--tp) 12%,var(--pan));border-left:6px solid var(--tp)}
+.disc small{display:block;font-weight:600;font-size:14px;color:var(--tp)}
+.disc p{font-weight:800;font-size:19px;line-height:1.3;text-wrap:balance}
+.disc>div{flex:1;min-width:230px}
+.call{display:flex;gap:12px;align-items:flex-start;padding:14px 18px;border-radius:14px;background:var(--pan);border:1px solid var(--line)}
+.call svg{width:22px;height:22px;flex:none;color:var(--tp);margin-top:2px}
+.call.warn svg{color:var(--bad)}
+.stmt{font-size:20px;font-weight:600;line-height:1.4;padding:18px 22px;border-radius:16px;background:color-mix(in srgb,var(--tp) 12%,var(--pan));border-left:6px solid var(--tp)}
+.nav{background:var(--pan);border-top:1px solid var(--line);padding:6px max(16px,2vw) 8px}
+.track{display:flex;margin-bottom:4px}
+.sn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:4px 0;position:relative;color:var(--faint)}
+.sn i{width:10px;height:10px;border-radius:99px;background:var(--line);position:relative;z-index:1;transition:scale .2s}
+.sn::before{content:'';position:absolute;top:9px;left:-50%;width:100%;height:2px;background:var(--line)}
+.sn:first-child::before{display:none}
+.sn span{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:95%}
+.sn.done i,.sn.act i,.sn.done::before,.sn.act::before{background:var(--sc)}
+.sn.act i{scale:1.5}.sn.act span{color:var(--sc);font-weight:800}.sn.done span{color:var(--soft)}
+@media(max-width:560px){.sn span{display:none}}
+.navr{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nb{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--pan);font-weight:800;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.nb:disabled{opacity:.35;pointer-events:none}
+.nb svg{width:16px;height:16px}
+.nm{text-align:center;font-size:13px;color:var(--soft);line-height:1.3}
+.nm b{color:var(--ink)}
+.ov{position:fixed;inset:0;z-index:50;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(6px);overflow-y:auto;padding:24px max(16px,4vw)}
+.ov[hidden]{display:none}
+.ovh{display:flex;justify-content:space-between;align-items:center;max-width:1180px;margin:0 auto 16px}
+.ovh h2{font-weight:800;font-size:24px}
+.ovg{max-width:1180px;margin:0 auto;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.ovc{text-align:left;background:var(--pan);border:1px solid var(--line);border-top:5px solid var(--sc);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.ovc.cur{box-shadow:0 0 0 2px var(--sc)}
+.ovc small{font-size:13px;color:var(--sc);font-weight:800}
+.ovc span{font-size:15px;font-weight:600;line-height:1.25}
+.tp{position:fixed;right:max(16px,2vw);bottom:96px;z-index:60;width:240px;background:var(--pan);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);padding:14px}
+.tp[hidden]{display:none}
+.tpd{font-family:'Overpass Mono',monospace;font-size:40px;text-align:center;font-variant-numeric:tabular-nums;margin:4px 0 10px}
+.tpd.low{color:var(--bad)}
+.tpr{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:6px}
+.tpr button{min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--sun);font-size:14px}
+.tpr button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-l" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-r" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-c" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></g></symbol>
+<symbol id="i-g" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></g></symbol>
+<symbol id="i-f" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4V5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></g></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5" stroke-linecap="round"/></g></symbol>
+</defs></svg>
+
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--ink)"/><rect x="5" y="7" width="6" height="18" rx="2" fill="var(--map)"/><path d="M11 10 C16 10 16 22 21 22 M11 22 C16 22 16 10 21 10" stroke="var(--shu)" stroke-width="2.2" fill="none"/><rect x="21" y="7" width="6" height="18" rx="2" fill="var(--red)"/></svg>
+      <div><b>HDFS + Spark: guardar repartido, procesar en memoria</b><span>Ciencia de Datos · clase teórica</span></div>
+    </div>
+    <div class="tools">
+      <button class="ib" id="bTimer" aria-pressed="false" title="Temporizador (T)"><svg><use href="#i-c"/></svg><span id="tMini">05:00</span></button>
+      <button class="ib" id="bOv" title="Vista general (O)" aria-label="Vista general"><svg><use href="#i-g"/></svg></button>
+      <button class="ib" id="bFs" title="Pantalla completa (F)" aria-label="Pantalla completa"><svg><use href="#i-f"/></svg></button>
+    </div>
+  </header>
+  <main class="stage" id="stage"><div class="slide" id="slide"></div></main>
+  <footer class="nav">
+    <div class="track" id="track"></div>
+    <div class="navr">
+      <button class="nb" id="bPrev"><svg><use href="#i-l"/></svg>Anterior</button>
+      <div class="nm"><b>Ing. Alex Mora. Mg.</b><br><span id="cnt">01 / 27</span></div>
+      <button class="nb" id="bNext">Siguiente<svg><use href="#i-r"/></svg></button>
+    </div>
+  </footer>
+</div>
+
+<div class="ov" id="ov" hidden>
+  <div class="ovh"><h2>Recorrido de la clase</h2><button class="ib" id="bOvX" aria-label="Cerrar"><svg><use href="#i-x"/></svg></button></div>
+  <div class="ovg" id="ovg"></div>
+</div>
+
+<div class="tp" id="tp" hidden>
+  <div class="tpd" id="tpd">05:00</div>
+  <div class="tpr"><button data-min="1">1 min</button><button data-min="5">5</button><button data-min="10">10</button><button data-min="15">15</button><button data-min="20">20</button></div>
+  <div class="tpr"><button class="pri" id="tStart">Iniciar</button><button id="tReset">Reiniciar</button></div>
+</div>
+
+<style>
+/* portada */
+.cover{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,56px);align-items:center}
+.cover h1{font-weight:800;font-size:clamp(40px,2rem + 3.6vw,76px);line-height:1;letter-spacing:-.03em;margin-bottom:14px}
+.cover h1 em{font-style:normal;display:block;font-size:.42em;letter-spacing:-.01em;color:var(--soft);font-weight:600;margin-top:10px;line-height:1.2}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 22px}
+.pill{font-size:14px;padding:6px 12px;border-radius:999px;background:var(--sun);color:var(--soft);font-weight:600}
+.pipe{width:100%;height:auto;overflow:visible}
+.pipe text{font-family:Overpass,sans-serif;font-weight:800;font-size:15px;fill:var(--ink)}
+.pipe .lab{font-size:13px;fill:var(--faint);font-weight:600}
+@media(max-width:820px){.cover{grid-template-columns:1fr}.cover .pic{order:-1;max-width:560px}}
+/* agenda */
+.tl{display:flex;gap:3px;border-radius:12px;overflow:hidden}
+.tls{background:var(--tc);color:var(--on);padding:8px 8px;display:flex;flex-direction:column;opacity:.55;transition:opacity .25s;min-height:58px}
+.tls.on{opacity:1}
+.tls.pz{background:var(--sun);color:var(--faint)}
+.tls b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tls span{font-size:13px}
+.tla{display:flex;justify-content:space-between;font-size:13px;color:var(--faint);margin-top:-12px}
+/* calculadora */
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:stretch}
+.ctl{display:flex;flex-direction:column;gap:16px}
+.ctl label{display:flex;justify-content:space-between;gap:10px;font-weight:600;font-size:16px;margin-bottom:6px}
+.ctl label output{font-family:'Overpass Mono',monospace;color:var(--tp);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--tp);height:28px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--pan);font-weight:600;font-size:15px}
+.seg button.on{background:var(--tp);color:var(--on);border-color:var(--tp)}
+.res{display:grid;gap:12px;grid-template-rows:1fr 1fr}
+.rb{border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.rb.one{background:var(--red-s)}.rb.many{background:var(--map-s)}
+.rb small{font-size:15px;color:var(--soft);font-weight:600}
+.rb b{font-size:clamp(34px,1.6rem + 2.4vw,58px);font-weight:800;line-height:1;letter-spacing:-.02em;white-space:nowrap}
+.rb.one b{color:var(--red)}.rb.many b{color:var(--map)}
+.rb span{font-size:14px;color:var(--soft)}
+@media(max-width:760px){.calc{grid-template-columns:1fr}}
+</style>
+
+<style>
+/* actividad */
+.steps{display:flex;flex-direction:column;gap:8px}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:12px 14px;transition:opacity .35s}
+.st.hid{opacity:.15}
+.st .n{width:36px;height:36px;border-radius:99px;background:var(--tp);color:var(--on);display:flex;align-items:center;justify-content:center;font-weight:800}
+.st h3{font-weight:800;font-size:18px}
+.st p{color:var(--soft);font-size:16px}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:820px){.two{grid-template-columns:1fr}}
+.ptab{border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.ptab div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px 14px;background:var(--pan);border-top:1px solid var(--line);font-size:16px}
+.ptab div:first-child{border-top:0;background:var(--sun);font-weight:800;font-size:14px}
+.ptab b{color:var(--c);white-space:nowrap}
+.frag{background:var(--pan);border:1px solid var(--line);border-left:6px solid var(--map);border-radius:12px;padding:14px 16px;font-size:17px}
+.frag b{display:block;font-size:14px;color:var(--map);margin-bottom:4px}
+/* tres fases */
+.phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ph{border-radius:16px;padding:16px 18px;background:var(--pan);border:2px solid var(--line);display:flex;flex-direction:column;gap:6px;cursor:pointer;transition:translate .2s,box-shadow .2s;position:relative}
+.ph:not(:last-child)::after{content:'';position:absolute;right:-12px;top:50%;width:10px;height:10px;border-top:2px solid var(--faint);border-right:2px solid var(--faint);transform:translate(0,-50%) rotate(45deg)}
+.ph:hover{translate:0 -3px;box-shadow:var(--sh)}
+.ph.on{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 10%,var(--pan));box-shadow:var(--sh)}
+.ph b{font-size:24px;font-weight:800;color:var(--pc)}
+.ph span{font-size:15px;color:var(--soft)}
+@media(max-width:700px){.phases{grid-template-columns:1fr}.ph::after{display:none}}
+/* chips clave-valor */
+.kv{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:14px;line-height:1.5;background:color-mix(in srgb,var(--kc) 14%,var(--pan));border:1px solid color-mix(in srgb,var(--kc) 45%,transparent);white-space:nowrap}
+.kv b{font-family:'Overpass Mono',monospace;color:var(--kc);font-weight:600}
+.r0{--kc:var(--red)}.r1{--kc:var(--shu)}.r2{--kc:var(--map)}.r3{--kc:var(--ok)}
+.flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.3fr) auto minmax(0,1fr) auto minmax(0,.8fr);gap:10px;align-items:center}
+.fbox{background:var(--pan);border:2px solid var(--fc);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;height:100%}
+.fbox small{font-weight:800;font-size:14px;color:var(--fc)}
+.fbox code{font-size:14px;overflow-wrap:anywhere}
+.fbox .ks{display:flex;flex-wrap:wrap;gap:4px}
+.arr{color:var(--faint);font-weight:800;font-size:22px;justify-self:center}
+@media(max-width:900px){.flow{grid-template-columns:1fr}.arr{rotate:90deg}}
+.sig{display:grid;gap:10px}
+.sig div{background:var(--sun);border-radius:12px;padding:12px 16px;font-family:'Overpass Mono',monospace;font-size:16px;overflow-x:auto;white-space:nowrap}
+.sig b{color:var(--pc)}
+</style>
+
+<style>
+/* simulador */
+.simc{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end}
+.simc .f{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;color:var(--soft)}
+.simc select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pan);padding:0 10px;font-size:16px}
+.tog{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:600;cursor:pointer}
+.tog input{width:20px;height:20px;accent-color:var(--shu)}
+textarea{width:100%;min-height:72px;border-radius:12px;border:1px solid var(--line);background:var(--pan);padding:10px 12px;font-size:16px;resize:vertical}
+.lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.lane{border-radius:14px;background:var(--sun);padding:10px;display:flex;flex-direction:column;gap:8px;transition:opacity .3s}
+.lane.off{opacity:.3}
+.lane>h3{font-size:15px;font-weight:800;color:var(--lc);display:flex;justify-content:space-between;gap:6px}
+.lane>h3 span{color:var(--faint);font-weight:600}
+.lane.fresh .bx{animation:up .45s backwards}
+.bx{background:var(--pan);border-radius:10px;padding:8px 10px;border-top:4px solid var(--bc,var(--lc));display:flex;flex-direction:column;gap:5px}
+.bx small{font-size:13px;font-weight:800;color:var(--bc,var(--lc))}
+.bx p{font-size:14px;color:var(--soft);line-height:1.45}
+.ks{display:flex;flex-wrap:wrap;gap:4px}
+.gl{display:flex;flex-direction:column;gap:3px;font-size:14px}
+.gl div{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.gl code{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+.rr{display:grid;grid-template-columns:minmax(0,5.5em) minmax(0,1fr) auto;gap:6px;align-items:center;font-size:14px}
+.rr i{display:block;height:10px;border-radius:99px;background:var(--bc)}
+.rr b{font-family:'Overpass Mono',monospace;font-size:13px}
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.stat{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--soft)}
+.stat b{display:block;font-size:22px;color:var(--ink);font-weight:800;line-height:1.1}
+.stepbar{display:flex;gap:6px;flex-wrap:wrap}
+.stepbar span{padding:6px 12px;border-radius:999px;font-size:14px;font-weight:800;background:var(--sun);color:var(--faint)}
+.stepbar span.on{background:var(--sc2);color:var(--on)}
+@media(max-width:860px){.lanes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.lanes{grid-template-columns:1fr}}
+/* barras */
+.bars{display:flex;flex-direction:column;gap:10px}
+.br{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:12px;align-items:center;font-size:16px}
+.br .tr{height:34px;background:var(--sun);border-radius:8px;overflow:hidden}
+.br .tr i{display:block;height:100%;background:var(--bc);border-radius:8px;transition:width .5s}
+.br b{font-family:'Overpass Mono',monospace;text-align:right;white-space:nowrap}
+@media(max-width:560px){.br{grid-template-columns:minmax(0,1fr) 4em}.br .tr{grid-column:1/-1;order:3}}
+/* partitioner */
+.hashw{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-family:'Overpass Mono',monospace;font-size:16px}
+.hashw .lt{display:flex;flex-direction:column;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-width:46px}
+.hashw .lt b{font-family:Overpass,sans-serif;font-size:22px;font-weight:800}
+.hashw .lt span{font-size:13px;color:var(--faint)}
+.hashw .op{color:var(--faint)}
+.hres{font-size:clamp(22px,1rem + 1.4vw,32px);font-weight:800}
+.inp{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--pan);padding:0 14px;font-size:18px;width:min(260px,100%)}
+</style>
+
+<style>
+/* fallos */
+.clu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.nd{border-radius:14px;border:2px solid var(--line);background:var(--pan);padding:10px;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left;min-height:150px;transition:border-color .2s,opacity .3s}
+.nd:hover{border-color:var(--bad)}
+.nd.dead{opacity:.45;cursor:default;background:var(--bad-s);border-color:var(--bad)}
+.nd h3{font-size:16px;font-weight:800;display:flex;justify-content:space-between;gap:6px}
+.nd h3 span{font-size:13px;color:var(--faint);font-weight:600}
+.nd.dead h3 span{color:var(--bad)}
+.tk{font-size:14px;padding:4px 8px;border-radius:8px;font-weight:600}
+.tk.d{background:var(--map);color:var(--on)}
+.tk.r{border:2px dashed var(--map);color:var(--map)}
+.tk.re{background:var(--shu);color:var(--on);animation:up .5s}
+.master{border-radius:14px;background:var(--ink);color:var(--bg);padding:10px 14px;font-weight:600;font-size:15px}
+.log{font-size:15px;color:var(--soft);min-height:3em}
+.leg{display:flex;flex-wrap:wrap;gap:8px;font-size:14px}
+@media(max-width:760px){.clu{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* código */
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--pan);font-weight:600;font-size:15px}
+.tabs button.on{background:var(--tp);color:var(--on);border-color:var(--tp)}
+.code{position:relative;border-radius:14px;background:#0f2029;color:#e4eef2;overflow:hidden}
+.code pre{margin:0;padding:16px 18px;overflow-x:auto;font-size:14.5px;line-height:1.6}
+.code .cp{position:absolute;top:8px;right:8px;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid #31505e;background:#173442;color:#e4eef2;font-size:13px}
+.code .k{color:#ff8fc6}.code .c{color:#86a5b2}.code .s{color:#f2c27e}
+.out{border-radius:12px;background:var(--sun);padding:10px 14px;font-family:'Overpass Mono',monospace;font-size:14px;overflow-x:auto;white-space:pre}
+/* predecir y opción múltiple */
+.pl{display:flex;flex-direction:column;gap:10px}
+.pr{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:var(--pan)}
+.pr .q{flex:1;min-width:230px;font-size:17px}
+.pb{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--sun);font-size:15px;font-weight:600}
+.pb.ok{background:var(--ok-s);color:var(--ok);border-color:var(--ok)}
+.pb.no{background:var(--bad-s);color:var(--bad);border-color:var(--bad)}
+.pb[disabled]{pointer-events:none}
+.note{display:none;flex-basis:100%;font-size:16px;color:var(--soft);padding-top:8px;border-top:1px dashed var(--line)}
+.pr.sh .note{display:block;animation:up .4s}
+.mc{display:flex;flex-direction:column;gap:6px}
+.mc .pb{text-align:left;border-radius:12px;padding:8px 14px;min-height:44px}
+/* problemas */
+.prob{display:flex;flex-direction:column;gap:8px}
+.prob .data{font-family:'Overpass Mono',monospace;font-size:13px;background:var(--sun);border-radius:8px;padding:6px 10px;overflow-x:auto;white-space:nowrap}
+.sol{display:none;flex-direction:column;gap:6px;border-top:1px dashed var(--line);padding-top:8px;font-size:15px}
+.sol.on{display:flex;animation:up .4s}
+.sol div{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px}
+.sol b{font-weight:800}
+.sol .m{color:var(--map)}.sol .r{color:var(--red)}.sol .cb{color:var(--shu)}
+.avg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.avg .rb{background:var(--sun)}
+.avg .rb.bad b{color:var(--bad)}.avg .rb.good b{color:var(--ok)}
+@media(max-width:760px){.avg{grid-template-columns:1fr}}
+/* limitaciones */
+.lane2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lane2 .j{padding:10px 14px;border-radius:10px;font-weight:800;font-size:15px;background:var(--jc);color:var(--on)}
+.lane2 .io{padding:8px 12px;border-radius:999px;font-size:14px;font-weight:600;border:2px dashed var(--jc);color:var(--jc)}
+.lane2 .a{color:var(--faint)}
+/* teoría */
+.chn{display:flex;flex-wrap:wrap;gap:8px}
+.chn .xc{flex:1 1 140px;border-radius:14px;padding:10px 12px;background:var(--pan);display:flex;flex-direction:column;gap:2px}
+.chn .xc b{font-size:13px;color:var(--tp)}
+.chn .xc span{font-weight:800;font-size:16px;line-height:1.25}
+.dr .where,.where{display:inline-block;color:var(--on);padding:2px 10px;border-radius:999px;font-size:13px;font-weight:800;color:var(--on);background:var(--wc)}
+.gantt{display:flex;flex-direction:column;gap:6px}
+.gr{display:grid;grid-template-columns:6em minmax(0,1fr);gap:8px;align-items:center;font-size:14px}
+.gt{position:relative;height:30px;background:var(--sun);border-radius:6px}
+.gt i{position:absolute;top:3px;bottom:3px;border-radius:5px;background:var(--bc,var(--map));display:flex;align-items:center;padding-left:6px;color:var(--on);font-size:12px;font-style:normal;font-weight:800;overflow:hidden;white-space:nowrap;border-right:2px solid var(--pan);transition:left .4s,width .4s}
+.gt .mk{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--bad)}
+.big{font-size:clamp(26px,1.2rem + 1.6vw,40px);font-weight:800;line-height:1.1}
+.racks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rack{border-radius:14px;border:2px dashed var(--line);padding:10px;display:flex;flex-direction:column;gap:8px}
+.rack h3{font-size:15px;font-weight:800;color:var(--faint)}
+.node{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--pan);font-weight:600;text-align:left}
+.node .blk{font-size:13px;padding:2px 8px;border-radius:6px;background:var(--map);color:var(--on)}
+.node.on{border-color:var(--lv);box-shadow:0 0 0 3px color-mix(in srgb,var(--lv) 25%,transparent)}
+.lvl{font-size:clamp(22px,1rem + 1vw,30px);font-weight:800;color:var(--lv)}
+.tbl{border-radius:12px;overflow:hidden;border:1px solid var(--line);font-size:15px}
+.tbl div{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:8px;padding:7px 12px;background:var(--pan);border-top:1px solid var(--line)}
+.tbl div:first-child{border-top:0;background:var(--sun);font-weight:800}
+.lanes.j3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:860px){.lanes.j3{grid-template-columns:1fr}}
+@media(max-width:760px){.racks{grid-template-columns:1fr}}
+/* conceptos */
+.mrow{display:grid;grid-template-columns:minmax(0,9em) 2em minmax(0,1fr);gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);animation:up .35s backwards;animation-delay:calc(var(--k,0)*90ms)}
+.mrow:first-child{border-top:0}
+.mrow .ar{color:var(--faint);font-weight:800;text-align:center}
+.grpw{display:flex;flex-wrap:wrap;gap:10px}
+.grp{background:var(--pan);border:2px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;animation:up .4s backwards;animation-delay:calc(var(--k,0)*80ms)}
+.grp b{font-size:16px;font-weight:800}
+.m1{--kc:var(--map)}.m2{--kc:var(--shu)}.m3{--kc:var(--red)}
+.calc2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+@media(max-width:760px){.calc2{grid-template-columns:1fr}}
+.anal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.anal .card{border-top:6px solid var(--pc)}
+.anal .card h3{color:var(--pc)}
+.anal .card p b{color:var(--ink)}
+@media(max-width:860px){.anal{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.anal{grid-template-columns:1fr}}
+/* HDFS + Spark */
+.hsim{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;align-items:start}
+@media(max-width:900px){.hsim{grid-template-columns:1fr}}
+.bk{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:26px;padding:0 6px;border-radius:6px;font-size:13px;font-weight:800;color:#fff;background:hsl(var(--h) 55% 42%)}
+.bk.lost{background:var(--bad)}
+.bk.new{outline:3px solid var(--ok);outline-offset:1px;animation:up .4s}
+.node.dead{opacity:.5;background:var(--bad-s);border-color:var(--bad)}
+.node .bks{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.node{flex-wrap:wrap}
+.meta{max-height:320px;overflow:auto}
+.st-ok{color:var(--ok);font-weight:800}.st-low{color:var(--shu);font-weight:800}.st-lost{color:var(--bad);font-weight:800}
+.flowsvg{width:100%;height:auto;max-height:300px}
+.flowsvg text{font-family:Overpass,sans-serif;font-weight:800;font-size:15px}
+.flowsvg .ar{stroke:var(--line);stroke-width:3;fill:none;transition:stroke .3s}
+.flowsvg .ar.on{stroke:var(--tp);stroke-width:5}
+.flowsvg .bx rect{fill:var(--pan);stroke:var(--line);stroke-width:2;transition:fill .3s,stroke .3s}
+.flowsvg .bx.on rect{stroke:var(--tp);fill:color-mix(in srgb,var(--tp) 14%,var(--pan))}
+.flowsvg .bx text{fill:var(--ink)}
+.pgrid{display:grid;gap:6px}
+.pcell{border-radius:8px;padding:8px 6px;text-align:center;font-size:13px;font-weight:700;background:var(--map-s);color:var(--ink);transition:background .3s}
+.pcell.h{background:var(--sun);color:var(--faint);font-weight:800}
+.pcell.lost{background:var(--bad-s);color:var(--bad)}
+.pcell.re{background:var(--ok-s);color:var(--ok);animation:up .4s}
+.plan{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:44px}
+.op{padding:8px 12px;border-radius:10px;font-family:'Overpass Mono',monospace;font-size:14px;background:var(--sun);border:2px solid var(--line)}
+.op.w{border-color:var(--shu);background:var(--shu-s)}
+.stg{display:flex;flex-wrap:wrap;gap:10px}
+.stage{border:2px dashed var(--tp);border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;animation:up .4s backwards}
+.stage b{width:100%;font-size:14px;color:var(--tp)}
+.waves{display:grid;gap:3px}
+.wv{height:22px;border-radius:4px;background:var(--red);opacity:.85}
+.wv.e{background:var(--sun);opacity:1}
+.cols{display:flex;flex-wrap:wrap;gap:8px}
+.cols label{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--pan);font-size:15px;cursor:pointer}
+.cols input{width:18px;height:18px;accent-color:var(--tp)}
+.colgrid{display:grid;gap:3px}
+.colgrid div{height:16px;border-radius:3px;background:var(--line)}
+.colgrid div.r{background:var(--tp)}
+
+</style>
+
+<script>
+{
+"use strict";
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ic=id=>`<svg width="18" height="18"><use href="#${id}"/></svg>`;
+const TP={ink:'--ink',map:'--map',shu:'--shu',red:'--red',ok:'--ok'};
+const disc=(lab,q,sec)=>`<div class="disc"><div><small>${lab}</small><p>${q}</p></div>${sec?`<button class="btn gh" data-timer="${sec}">${ic('i-c')}Iniciar ${Math.round(sec/60)} min</button>`:''}</div>`;
+const call=(t,warn)=>`<div class="call${warn?' warn':''}">${ic(warn?'i-warn':'i-info')}<p>${t}</p></div>`;
+const hint=t=>`<p class="hint">${t}</p>`;
+const det=(h,rows)=>`<div class="det"><h3>${h}</h3>${rows.filter(r=>r&&r[1]).map(r=>`<div class="dr"><b>${r[0]}</b><span>${Array.isArray(r[1])?'<ul>'+r[1].map(x=>`<li>${x}</li>`).join('')+'</ul>':r[1]}</span></div>`).join('')}</div>`;
+function explore(root,sel,pan,fn){const n=$$(sel,root);const show=i=>{n.forEach((x,j)=>{x.classList.toggle('on',i===j);x.setAttribute('aria-pressed',i===j)});fn(i,pan)};n.forEach((x,i)=>{x.tabIndex=0;x.setAttribute('role','button');x.addEventListener('click',()=>show(i));x.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(i)}})});show(0)}
+function predict(root){const rows=$$('.pr',root),sc=$('.psc',root);let ok=0,n=0;rows.forEach(r=>{$$('.pb',r).forEach(b=>b.addEventListener('click',()=>{if(r.dataset.done)return;r.dataset.done=1;$$('.pb',r).forEach(x=>x.disabled=true);const a=r.dataset.a;if(b.dataset.g===a){b.classList.add('ok');ok++}else{b.classList.add('no');$(`[data-g="${a}"]`,r).classList.add('ok')}n++;r.classList.add('sh');if(sc)sc.textContent=`${ok} de ${rows.length} acertadas · ${n} respondidas`}))})}
+
+/* ---------- secciones ---------- */
+const SECS=[{l:'Inicio',r:[0,2],t:'ink'},{l:'Conceptos',r:[3,4],t:'ok'},{l:'HDFS',r:[5,10],t:'map'},{l:'Spark',r:[11,20],t:'shu'},{l:'Juntos',r:[21,24],t:'red'},{l:'Cierre',r:[25,26],t:'ink'}];
+const secOf=i=>SECS.findIndex(s=>i>=s.r[0]&&i<=s.r[1]);
+const S=[];
+const pr=(rows,yes,no)=>`<div class="pl">${rows.map(x=>`<div class="pr" data-a="${x.a}"><span class="q">${x.q}</span><span class="row"><button class="pb" data-g="yes">${yes}</button><button class="pb" data-g="no">${no}</button></span><span class="note">${x.n}</span></div>`).join('')}<p class="src psc">0 de ${rows.length} acertadas</p></div>`;
+const codeBox=(id,src)=>`<div class="code"><button class="cp" id="${id}">Copiar</button><pre><code>${esc(src).replace(/(#[^\n]*)/g,'<span class="c">$1</span>')}</code></pre></div>`;
+const copyBtn=(r,id,src)=>{const b=$('#'+id,r);if(b)b.onclick=async e=>{try{await navigator.clipboard.writeText(src);e.target.textContent='Copiado'}catch(x){e.target.textContent='No se pudo copiar'}}};
+
+/* 0 · Portada */
+S.push({cover:true,title:'Portada',t:'ink',body:()=>{
+  const nodes=[[40,60],[40,150],[40,240],[190,60],[190,150],[190,240]];
+  const blocks=[[0,3,4],[1,3,5],[2,4,0],[0,5,1]];
+  return `<div class="cover"><div>
+    <div class="kick"><i></i>Ciencia de Datos · clase teórica</div>
+    <h1>HDFS + Spark<em>Guardar datos en muchas máquinas y procesarlos en memoria</em></h1>
+    <p class="lede">MapReduce nos enseñó a repartir el cálculo. Hoy vemos dónde viven los datos repartidos (HDFS) y el motor que los procesa sin volver al disco en cada paso (Spark).</p>
+    <div class="pills"><span class="pill">Clase teórica</span><span class="pill">Luego práctica en Google Colab</span><span class="pill">Ing. Alex Mora. Mg.</span></div>
+    <button class="btn" id="go">Comenzar ${ic('i-r')}</button>
+  </div><div class="pic">
+  <svg class="pipe" viewBox="0 0 640 330" role="img" aria-label="Un archivo dividido en bloques replicados en seis DataNodes y procesado por ejecutores de Spark">
+    <text class="lab" x="135" y="22" text-anchor="middle">HDFS: bloques replicados</text><text class="lab" x="510" y="22" text-anchor="middle">Spark: ejecutores en memoria</text>
+    ${nodes.map((n,i)=>`<rect x="${n[0]}" y="${n[1]}" width="130" height="70" rx="10" fill="var(--pan)" stroke="var(--map)" stroke-width="2"/><text x="${n[0]+12}" y="${n[1]+22}" style="font-size:13px;fill:var(--faint)">DataNode ${i+1}</text>`+blocks.map((b,k)=>b.includes(i)?`<rect x="${n[0]+12+[0,28,56,84][k]}" y="${n[1]+34}" width="24" height="24" rx="5" fill="hsl(${200+k*35} 55% 42%)"/><text x="${n[0]+24+[0,28,56,84][k]}" y="${n[1]+51}" text-anchor="middle" style="font-size:12px;fill:#fff">B${k+1}</text>`:'').join('')).join('')}
+    ${[0,1,2].map(k=>`<path d="M325 ${95+k*90} C370 ${95+k*90} 380 ${95+k*90} 430 ${95+k*90}" stroke="var(--red)" stroke-width="3" fill="none" stroke-dasharray="6 5"/><rect x="430" y="${60+k*90}" width="170" height="70" rx="12" fill="var(--red)"/><text x="515" y="${90+k*90}" text-anchor="middle" style="fill:var(--on)">Executor ${k+1}</text><text x="515" y="${112+k*90}" text-anchor="middle" style="font-size:12px;fill:var(--on);font-weight:600">particiones en RAM</text>`).join('')}
+    ${[0,1,2].map(k=>`<circle r="6" fill="var(--red)"><animateMotion dur="${2.4+k*.5}s" repeatCount="indefinite" path="M325 ${95+k*90} C370 ${95+k*90} 380 ${95+k*90} 430 ${95+k*90}"/></circle>`).join('')}
+  </svg></div></div>`},
+  mount:r=>{$('#go',r).onclick=()=>go(1);if(RM)$$('animateMotion',r).forEach(a=>a.parentNode.remove())}});
+
+/* 1 · Agenda */
+const AG=[
+{n:'Puente',m:10,t:'ink',s:2,d:'Recordar los dos límites de MapReduce que hoy se resuelven: dónde guardar datos que no caben en un disco y cómo evitar el disco entre etapas.',u:'Diapositiva de contexto.'},
+{n:'Conceptos',m:15,t:'ok',s:3,d:'Vocabulario desde cero: bloque, réplica, NameNode, DataNode, rack; driver, executor, partición, RDD, DataFrame, transformación y acción.',u:'Dos diapositivas de vocabulario con su equivalente cotidiano.'},
+{n:'HDFS',m:25,t:'map',s:5,d:'Arquitectura, simulador de bloques y réplicas, escritura en tubería, lectura, latidos y fallos, problema de los archivos pequeños y comandos.',u:'Simulador y calculadoras.'},
+{n:'Pausa',m:5,t:'',s:11,d:'Descanso corto.',u:'Temporizador.'},
+{n:'Spark',m:30,t:'shu',s:12,d:'Por qué Spark, arquitectura, RDD y linaje, transformaciones y acciones, evaluación perezosa y etapas, cache, DataFrames y particiones.',u:'Constructor de planes, mini simulaciones.'},
+{n:'Juntos',m:10,t:'red',s:21,d:'Spark leyendo de HDFS: localidad, CSV frente a Parquet, código de ejemplo y buenas prácticas.',u:'Comparador de formatos y código.'},
+{n:'Cierre',m:10,t:'ink',s:25,d:'Ticket de salida y plan de la práctica en Google Colab.',u:'Preguntas en pantalla.'}];
+S.push({t:'ink',kick:'La clase',title:'El recorrido: guardar repartido, procesar en memoria',wide:true,lede:'Cada bloque teórico se apoya en algo que pueden ver funcionar en una simulación.',
+body:()=>`<div class="cards">${AG.filter(a=>a.t).map((a,i)=>`<div class="card xc" style="--tp:var(${TP[a.t]})"><span class="tg">Parte ${i+1}</span><h3>${a.n}</h3></div>`).join('')}</div>
+${hint('Toca cada bloque para ver qué se hace')}<div class="panel" id="agD"></div>`,
+mount:r=>{const A=AG.filter(a=>a.t);explore(r,'.xc',$('#agD',r),(i,p)=>{const a=A[i];p.style.setProperty('--tp',`var(${TP[a.t]})`);p.innerHTML=det(a.n,[['Qué se hace',a.d],['Qué se usa',a.u]])+`<div><button class="btn gh" data-jump="${a.s}">Ir a ese momento ${ic('i-r')}</button></div>`;$('[data-jump]',p).onclick=()=>go(a.s)})}});
+
+/* 2 · Puente */
+S.push({t:'ink',kick:'Puente desde MapReduce',title:'Dos preguntas que MapReduce dejó abiertas',wide:true,lede:'La clase pasada repartimos el cálculo entre máquinas. Pero eso supone dos cosas que todavía no explicamos.',
+body:()=>`<div class="cards">
+<div class="card" style="--tp:var(--map)"><span class="tg">Pregunta 1 · almacenamiento</span><h3>¿Dónde viven los 2 TB de reseñas?</h3><p>Ningún disco común los guarda solo, y si ese disco falla se pierde todo. Además, cada mapper necesita leer su parte sin pedírsela a un servidor central.</p><p><b>Respuesta de hoy: HDFS</b>, un sistema de archivos que reparte y copia los datos entre muchas máquinas.</p></div>
+<div class="card" style="--tp:var(--red)"><span class="tg">Pregunta 2 · procesamiento</span><h3>¿Por qué escribir en disco entre cada paso?</h3><p>Un algoritmo de 10 iteraciones en MapReduce son 10 trabajos, y cada uno escribe y vuelve a leer todo del disco.</p><p><b>Respuesta de hoy: Spark</b>, que mantiene los datos intermedios en memoria y planifica todos los pasos juntos.</p></div></div>
+<div class="stmt">HDFS resuelve <strong>dónde guardar</strong>; Spark resuelve <strong>cómo procesar rápido</strong>. Juntos forman la base de muchas plataformas de datos.</div>
+${disc('Pregunta para el grupo','Si guardan un archivo importante solo en su laptop, ¿qué puede salir mal? ¿Cómo lo protegen hoy?',120)}`});
+
+/* 3 · Vocabulario HDFS */
+const VH=[
+{n:'Sistema de archivos distribuido',a:'Muchos discos que se ven como uno.',d:'Un sistema que guarda archivos repartidos en muchas máquinas, pero el usuario los ve en una sola estructura de carpetas, como /datos/resenas.csv.',e:'Una biblioteca con varias sedes que comparten un solo catálogo.'},
+{n:'Bloque',a:'Un pedazo de tamaño fijo del archivo.',d:'HDFS corta cada archivo en bloques de 128 MB (por defecto). Un archivo de 300 MB queda en 3 bloques: 128, 128 y 44 MB. El último bloque ocupa solo lo que mide.',e:'Cada tomo de una enciclopedia muy larga.'},
+{n:'Réplica',a:'Una copia de un bloque.',d:'Cada bloque se guarda varias veces (3 por defecto) en máquinas distintas. Si una máquina falla, el bloque sigue disponible en otra.',e:'Varios ejemplares del mismo tomo, guardados en sedes distintas.'},
+{n:'NameNode',a:'El índice: sabe qué hay y dónde.',d:'El servidor que guarda los metadatos: nombres de archivos, carpetas, permisos y en qué DataNodes está cada bloque. No guarda los datos.',e:'El catálogo que dice en qué sede está cada tomo.'},
+{n:'DataNode',a:'El almacén: guarda los bloques.',d:'Cada máquina que guarda bloques en su disco, los entrega cuando se los piden y avisa periódicamente al NameNode que sigue viva.',e:'Cada sede que guarda tomos en sus estantes.'},
+{n:'Rack',a:'Un grupo de máquinas en un mismo armario.',d:'Las máquinas de un rack comparten un switch de red. Si el switch falla, cae todo el rack; por eso HDFS reparte las réplicas en al menos dos racks.',e:'Un edificio con varias sedes: si se corta la luz del edificio, cierran todas a la vez.'}];
+S.push({t:'ok',kick:'Conceptos · HDFS',title:'Seis palabras para entender HDFS',wide:true,lede:'Toquen cada palabra: viene con su definición y con una comparación cotidiana.',
+body:()=>`<div class="cards">${VH.map(g=>`<div class="card xc"><span class="tg">${g.a}</span><h3>${g.n}</h3></div>`).join('')}</div>${hint('Toca cada palabra')}<div class="panel" id="vhD"></div>`,
+mount:r=>explore(r,'.xc',$('#vhD',r),(i,p)=>{const g=VH[i];p.style.setProperty('--tp','var(--ok)');p.innerHTML=det(g.n,[['En una frase',g.a],['En detalle',g.d],['Comparación',g.e]])})});
+
+/* 4 · Vocabulario Spark */
+const VS=[
+{n:'Driver',a:'El programa que coordina.',d:'El proceso donde corre su código (el notebook). Convierte las operaciones en un plan, lo divide en tareas y las reparte. Es el equivalente del master.',e:'El jefe de cocina que organiza el pedido y reparte el trabajo.'},
+{n:'Executor',a:'El trabajador que calcula.',d:'Un proceso en un nodo del clúster que ejecuta tareas y guarda datos en su memoria. Vive mientras dura la aplicación.',e:'Cada cocinero que prepara su parte.'},
+{n:'Partición',a:'Un pedazo de los datos en memoria.',d:'Spark divide los datos en particiones; cada tarea procesa una. Al leer de HDFS, normalmente una partición corresponde a un bloque.',e:'Los ingredientes que le tocan a cada cocinero.'},
+{n:'RDD y DataFrame',a:'Las colecciones distribuidas de Spark.',d:'Un RDD es una colección de objetos repartida en particiones y que no se modifica. Un DataFrame es lo mismo pero con columnas y tipos, como una tabla; Spark lo puede optimizar mejor.',e:'Todo el pedido, aunque esté repartido entre varios cocineros.'},
+{n:'Transformación',a:'Describe un paso, no lo ejecuta.',d:'map, filter, groupBy, join... Devuelven un RDD o DataFrame nuevo, pero Spark solo anota el paso en el plan.',e:'Escribir la receta sin cocinar todavía.'},
+{n:'Acción',a:'Pide un resultado y dispara todo.',d:'count, collect, show, write... Obligan a Spark a ejecutar el plan completo y devolver o guardar algo.',e:'Decir: ahora sí, cocinen.'}];
+S.push({t:'ok',kick:'Conceptos · Spark',title:'Seis palabras para entender Spark',wide:true,lede:'Spark reutiliza ideas de MapReduce (repartir, agrupar por clave), pero cambia cuándo y dónde se calcula.',
+body:()=>`<div class="cards">${VS.map(g=>`<div class="card xc"><span class="tg">${g.a}</span><h3>${g.n}</h3></div>`).join('')}</div>${hint('Toca cada palabra')}<div class="panel" id="vsD"></div>
+${call('La idea más importante de Spark: <b>las transformaciones solo planifican y las acciones ejecutan</b>. Volveremos a ella varias veces.')}`,
+mount:r=>explore(r,'.xc',$('#vsD',r),(i,p)=>{const g=VS[i];p.style.setProperty('--tp','var(--ok)');p.innerHTML=det(g.n,[['En una frase',g.a],['En detalle',g.d],['Comparación',g.e]])})});
+
+/* 7 · Arquitectura HDFS */
+const AH=[
+{n:'Cliente',c:'--ink',d:'El programa que lee o escribe archivos: un comando hdfs dfs, Spark o una aplicación.',k:'Pide al NameNode dónde están los bloques y luego lee o escribe directamente con los DataNodes.'},
+{n:'NameNode',c:'--map',d:'Guarda en memoria el árbol de carpetas, los permisos y la ubicación de cada bloque. Escribe los cambios en un registro (edit log) y en una imagen del sistema (fsimage).',k:'Un clúster tiene un NameNode activo. Si cae y no hay respaldo, HDFS entero queda inaccesible, aunque los datos sigan en los discos.'},
+{n:'DataNodes',c:'--red',d:'Guardan los bloques como archivos en su disco local, los sirven a los clientes y los copian entre sí cuando el NameNode lo ordena.',k:'Envían un latido cada 3 segundos y periódicamente un informe con la lista de bloques que tienen (block report).'},
+{n:'Secondary NameNode',c:'--faint',d:'A pesar del nombre, no es un respaldo. Combina periódicamente el edit log con la fsimage para que el registro no crezca sin límite.',k:'Confundirlo con un respaldo es un error clásico de examen.'},
+{n:'Standby NameNode (alta disponibilidad)',c:'--shu',d:'Un segundo NameNode que sigue los cambios del activo (a través de JournalNodes) y toma su lugar si falla.',k:'Es la forma moderna de evitar que el NameNode sea un punto único de falla.'}];
+S.push({t:'map',kick:'HDFS · arquitectura',title:'Un índice central y muchos almacenes',wide:true,lede:'HDFS separa los metadatos (pocos datos, en memoria del NameNode) de los datos (muchos bloques, en los discos de los DataNodes).',
+body:()=>`<svg class="flowsvg" viewBox="0 0 760 250" role="img" aria-label="El cliente consulta al NameNode los metadatos y lee o escribe los bloques directamente en los DataNodes">
+<g class="bx" id="ah0"><rect x="10" y="95" width="130" height="60" rx="12"/><text x="75" y="131" text-anchor="middle">Cliente</text></g>
+<g class="bx" id="ah1"><rect x="300" y="10" width="170" height="60" rx="12"/><text x="385" y="38" text-anchor="middle">NameNode</text><text x="385" y="58" text-anchor="middle" style="font-size:12px;font-weight:600;fill:var(--faint)">metadatos en memoria</text></g>
+${[0,1,2].map(k=>`<g class="bx" id="ah2${k}"><rect x="${220+k*170}" y="175" width="150" height="60" rx="12"/><text x="${295+k*170}" y="203" text-anchor="middle">DataNode ${k+1}</text><text x="${295+k*170}" y="222" text-anchor="middle" style="font-size:12px;font-weight:600;fill:var(--faint)">bloques en disco</text></g>`).join('')}
+<g class="bx" id="ah3"><rect x="600" y="10" width="150" height="60" rx="12"/><text x="675" y="38" text-anchor="middle" style="font-size:13px">Secondary /</text><text x="675" y="57" text-anchor="middle" style="font-size:13px">Standby</text></g>
+<path class="ar" d="M140 115 L300 45"/><text x="190" y="70" style="font-size:12px;fill:var(--faint);font-weight:600">¿dónde está?</text>
+<path class="ar" d="M140 140 L230 190"/><text x="140" y="185" style="font-size:12px;fill:var(--faint);font-weight:600">datos</text>
+${[0,1,2].map(k=>`<path class="ar" d="M385 70 L${295+k*170} 175" stroke-dasharray="5 5"/>`).join('')}
+<path class="ar" d="M470 40 L600 40"/>
+</svg>
+<div class="cards">${AH.map(a=>`<div class="card xc" style="--tp:var(${a.c})"><h3>${a.n}</h3></div>`).join('')}</div>${hint('Toca cada componente')}<div class="panel" id="ahD"></div>`,
+mount:r=>explore(r,'.xc',$('#ahD',r),(i,p)=>{const a=AH[i];$$('.bx',r).forEach(b=>b.classList.toggle('on',b.id.startsWith('ah'+i)));p.style.setProperty('--tp',`var(${a.c})`);p.innerHTML=det(a.n,[['Qué hace',a.d],['Para recordar',a.k]])})});
+
+/* 8 · Simulador de bloques */
+const DNS=[1,2,3,4,5,6,7,8,9].map(i=>({id:'DN'+i,rack:Math.floor((i-1)/3)}));
+S.push({t:'map',kick:'HDFS · simulador',title:'Bloques y réplicas: guarden un archivo y hagan fallar un nodo',wide:true,lede:'Cambien el tamaño del archivo, del bloque y las réplicas. Luego toquen un DataNode para que falle y pidan al NameNode que repare.',
+body:()=>`<div class="simc">
+<label class="f">Tamaño del archivo <output id="hsO" class="mono"></output><input type="range" id="hsS" min="50" max="1000" step="10" value="400" style="width:220px"></label>
+<label class="f">Tamaño de bloque<select id="hsB"><option value="64">64 MB</option><option value="128" selected>128 MB</option><option value="256">256 MB</option></select></label>
+<label class="f">Réplicas<select id="hsR"><option>1</option><option>2</option><option selected>3</option></select></label>
+<span class="row"><button class="btn" id="hsF">Re-replicar</button><button class="btn gh" id="hsZ">Reiniciar</button></span></div>
+<div class="stats" id="hsX"></div>
+<div class="hsim"><div class="racks" id="hsK" style="grid-template-columns:1fr"></div>
+<div class="panel body"><h3 style="font-weight:800;font-size:18px">Tabla del NameNode</h3><div class="meta tbl" style="--c:4" id="hsT"></div><p class="log" id="hsL" aria-live="polite"></p></div></div>`,
+mount:r=>{let rep=null,dead=new Set(),fresh=new Set();
+const rnd=s=>{let x=s;return()=>(x=x*16807%2147483647)/2147483647};
+const place=(n,R)=>{const out=[];for(let b=0;b<n;b++){const g=rnd(b*7919+101);const pick=a=>a[Math.floor(g()*a.length)];const f=pick(DNS);const rs=[f];if(R>1){const s2=pick(DNS.filter(d=>d.rack!==f.rack));rs.push(s2);if(R>2)rs.push(pick(DNS.filter(d=>d.rack===s2.rack&&d!==s2)))}out.push(rs.map(d=>d.id))}return out};
+const P=()=>({size:+$('#hsS',r).value,bs:+$('#hsB',r).value,R:+$('#hsR',r).value});
+const reset=()=>{const p=P();const n=Math.ceil(p.size/p.bs);rep=place(n,p.R);dead=new Set();fresh=new Set();$('#hsL',r).textContent='Archivo escrito. Toquen un DataNode para simular su falla.';draw()};
+const draw=()=>{const p=P(),n=rep.length;$('#hsO',r).textContent=p.size+' MB';
+const live=b=>rep[b].filter(d=>!dead.has(d));
+$('#hsK',r).innerHTML=[0,1,2].map(k=>`<div class="rack"><h3>Rack ${k+1}</h3><div class="row">${DNS.filter(d=>d.rack===k).map(d=>`<button class="node${dead.has(d.id)?' dead':''}" data-n="${d.id}" style="flex:1;min-width:120px" ${dead.has(d.id)?'disabled':''}>${d.id}${dead.has(d.id)?' · caído':''}<span class="bks">${rep.map((rs,b)=>rs.includes(d.id)?`<span class="bk${fresh.has(b+'|'+d.id)?' new':''}" style="--h:${(b*47)%360}">B${b+1}</span>`:'').join('')}</span></button>`).join('')}</div></div>`).join('');
+$('#hsT',r).innerHTML=`<div><span>Bloque</span><span>Tamaño</span><span>Réplicas vivas</span><span>Estado</span></div>`+rep.map((rs,b)=>{const l=live(b),sz=b<n-1?p.bs:p.size-(n-1)*p.bs;const st=l.length===0?'<span class="st-lost">perdido</span>':l.length<p.R?'<span class="st-low">faltan copias</span>':'<span class="st-ok">ok</span>';return `<div><span><span class="bk" style="--h:${(b*47)%360}">B${b+1}</span></span><span>${sz} MB</span><span>${l.join(', ')||'ninguna'}</span><span>${st}</span></div>`}).join('');
+const objs=1+n;$('#hsX',r).innerHTML=`<div class="stat"><b>${n}</b>bloques</div><div class="stat"><b>${(p.size*p.R).toLocaleString('es')} MB</b>espacio usado en disco (${p.R} copias)</div><div class="stat"><b>${objs*150} bytes</b>memoria aprox. en el NameNode (${objs} objetos × 150)</div><div class="stat"><b>${rep.filter((_,b)=>live(b).length<p.R).length}</b>bloques con copias faltantes</div>`;
+$$('.node',r).forEach(b=>b.onclick=()=>{if(dead.size>=7)return;dead.add(b.dataset.n);fresh=new Set();const af=rep.map((rs,i)=>rs.includes(b.dataset.n)?'B'+(i+1):null).filter(Boolean);$('#hsL',r).textContent=`${b.dataset.n} dejó de enviar latidos. Tras unos 10,5 minutos el NameNode lo marca como muerto. Bloques afectados: ${af.join(', ')||'ninguno'}.`;draw()})};
+$('#hsF',r).onclick=()=>{const p=P();let made=0,lost=0;fresh=new Set();rep=rep.map((rs,b)=>{let l=rs.filter(d=>!dead.has(d));if(!l.length){lost++;return rs}const g=rnd(b*31+7+dead.size);while(l.length<p.R){const used=new Set(l.map(x=>DNS.find(d=>d.id===x).rack));let c=DNS.filter(d=>!dead.has(d.id)&&!l.includes(d.id));const other=c.filter(d=>!used.has(d.rack));if(other.length&&used.size<2)c=other;if(!c.length)break;const t=c[Math.floor(g()*c.length)];l.push(t.id);fresh.add(b+'|'+t.id);made++}return l});
+$('#hsL',r).textContent=made?`El NameNode ordenó ${made} copias nuevas desde las réplicas que sobrevivieron (marcadas en verde).`+(lost?` ${lost} bloque(s) se perdieron: no quedaba ninguna copia.`:''):(lost?`No se puede reparar: ${lost} bloque(s) no tienen ninguna copia viva.`:'No hay nada que reparar.');draw()};
+['#hsB','#hsR'].forEach(s=>$(s,r).onchange=reset);$('#hsS',r).oninput=reset;$('#hsZ',r).onclick=reset;reset()}});
+
+/* 9 · Escritura y lectura */
+const WR=[
+{t:'Crear el archivo',d:'El cliente pide al NameNode crear /datos/resenas.csv. El NameNode comprueba permisos y que no exista.',on:['wa','w0','w1']},
+{t:'Pedir DataNodes',d:'Para el primer bloque, el NameNode responde con 3 DataNodes elegidos con la política de réplicas.',on:['wa','w0','w1']},
+{t:'Enviar al primero',d:'El cliente envía el bloque en paquetes de 64 KB solo al primer DataNode.',on:['wb','w0','w2']},
+{t:'Tubería (pipeline)',d:'DN1 guarda cada paquete y lo reenvía a DN2; DN2 lo reenvía a DN3. El cliente no envía tres copias: la red se reparte.',on:['wc','wd','w2','w3','w4']},
+{t:'Confirmaciones',d:'Los acuses de recibo (ack) vuelven en sentido contrario: DN3, DN2, DN1 y cliente. Si un DataNode falla, la tubería se rearma con los que quedan.',on:['we','w2','w3','w4','w0']},
+{t:'Cerrar',d:'Se repite por cada bloque. Al final el cliente cierra el archivo y el NameNode registra que está completo.',on:['wa','w0','w1']}];
+const RD=[
+{t:'Pedir ubicaciones',d:'El cliente pregunta al NameNode qué bloques forman el archivo y dónde está cada réplica.',on:['wa','w0','w1']},
+{t:'Elegir la más cercana',d:'El NameNode devuelve las réplicas ordenadas por cercanía: primero el mismo nodo, luego el mismo rack, luego otro rack.',on:['wa','w0','w1']},
+{t:'Leer directo',d:'El cliente lee cada bloque directamente del DataNode elegido. El NameNode no toca los datos.',on:['wb','w0','w2']},
+{t:'Verificar y recuperar',d:'Cada bloque trae sumas de verificación (checksums). Si una réplica está dañada o su nodo no responde, el cliente lee la siguiente y avisa al NameNode.',on:['wf','w0','w3']}];
+S.push({t:'map',kick:'HDFS · escribir y leer',title:'Los datos viajan entre clientes y DataNodes, nunca por el NameNode',wide:true,lede:'Avancen paso a paso. El NameNode solo responde preguntas sobre ubicaciones.',
+body:()=>`<div class="tabs" id="wrT"><button data-m="0">Escritura</button><button data-m="1">Lectura</button></div>
+<svg class="flowsvg" viewBox="0 0 760 260" role="img" aria-label="Cliente, NameNode y tres DataNodes en tubería">
+<g class="bx" id="w0"><rect x="20" y="100" width="130" height="60" rx="12"/><text x="85" y="136" text-anchor="middle">Cliente</text></g>
+<g class="bx" id="w1"><rect x="300" y="10" width="160" height="56" rx="12"/><text x="380" y="44" text-anchor="middle">NameNode</text></g>
+${[0,1,2].map(k=>`<g class="bx" id="w${k+2}"><rect x="${230+k*180}" y="180" width="140" height="60" rx="12"/><text x="${300+k*180}" y="216" text-anchor="middle">DataNode ${k+1}</text></g>`).join('')}
+<path class="ar" id="wa" d="M150 115 L300 45"/>
+<path class="ar" id="wb" d="M150 145 L235 190"/>
+<path class="ar" id="wc" d="M370 210 L410 210"/>
+<path class="ar" id="wd" d="M550 210 L590 210"/>
+<path class="ar" id="we" d="M590 228 C470 260 300 260 140 160" stroke-dasharray="6 5"/>
+<path class="ar" id="wf" d="M150 150 C250 260 400 250 440 240"/>
+</svg>
+<div class="panel"><p class="hres" id="wrN" style="font-size:22px"></p><p id="wrD"></p></div>
+<div class="row"><button class="btn" id="wrP">${ic('i-l')} Anterior</button><button class="btn" id="wrS">Siguiente paso ${ic('i-r')}</button></div>`,
+mount:r=>{let m=0,k=0;const draw=()=>{const L=m?RD:WR,x=L[k];$$('#wrT button',r).forEach((b,j)=>b.classList.toggle('on',j===m));$$('.ar,.bx',r).forEach(e=>e.classList.toggle('on',x.on.includes(e.id)));$('#wrN',r).textContent=`${m?'Lectura':'Escritura'} · paso ${k+1} de ${L.length}: ${x.t}`;$('#wrD',r).textContent=x.d;$('#wrP',r).disabled=k===0;$('#wrS',r).disabled=k===L.length-1};
+$$('#wrT button',r).forEach(b=>b.onclick=()=>{m=+b.dataset.m;k=0;draw()});$('#wrS',r).onclick=()=>{k++;draw()};$('#wrP',r).onclick=()=>{k--;draw()};draw()}});
+
+/* 10 · Latidos y fallos */
+S.push({t:'map',kick:'HDFS · fallos',title:'Cómo se entera HDFS de que algo falló',wide:true,lede:'En un clúster de cientos de discos, los fallos son rutina. HDFS los detecta solo y repara sin intervención.',
+body:()=>`<div class="cards">
+<div class="card"><span class="tg">Cada 3 segundos</span><h3>Latido (heartbeat)</h3><p>Cada DataNode avisa al NameNode que sigue vivo (dfs.heartbeat.interval = 3 s). En la respuesta recibe órdenes: copiar o borrar bloques.</p></div>
+<div class="card"><span class="tg">Periódico</span><h3>Informe de bloques</h3><p>Cada DataNode envía la lista completa de bloques que guarda. Así el NameNode reconstruye en memoria dónde está todo.</p></div>
+<div class="card"><span class="tg">10 min 30 s</span><h3>Nodo muerto</h3><p>Sin latidos durante ese tiempo, el NameNode lo marca como muerto y ordena copiar sus bloques desde otras réplicas. La espera evita copias innecesarias si el nodo solo se reinició.</p></div>
+<div class="card"><span class="tg">Al leer</span><h3>Bloques dañados</h3><p>Las sumas de verificación detectan un bloque corrupto; esa réplica se descarta y se crea otra a partir de una sana.</p></div>
+<div class="card"><span class="tg">Al arrancar</span><h3>Modo seguro (safe mode)</h3><p>El NameNode arranca en solo lectura hasta recibir los informes de casi todos los bloques; recién entonces permite escribir y reparar.</p></div></div>
+<p class="sig"><span style="display:block;background:var(--sun);border-radius:12px;padding:12px 16px;font-family:'Overpass Mono',monospace;overflow-x:auto;white-space:nowrap">tiempo hasta marcar muerto = 2 × recheck-interval (5 min) + 10 × heartbeat (3 s) = 10 min 30 s</span></p>
+${disc('Pregunta rápida','¿Por qué no marcar un nodo como muerto a los 3 segundos sin latido?',60)}`});
+
+/* 11 · Archivos pequeños */
+S.push({t:'map',kick:'HDFS · archivos pequeños',title:'El problema de los archivos pequeños',wide:true,lede:'Un archivo pequeño no desperdicia disco: un bloque ocupa solo lo que mide. El problema está en la memoria del NameNode y en el número de tareas.',
+body:()=>`<div class="calc"><div class="panel ctl">
+<div><label for="sfN">Número de archivos <output id="sfNO"></output></label><input type="range" id="sfN" min="0" max="6" step="1" value="3"></div>
+<div><label for="sfS">Tamaño de cada archivo <output id="sfSO"></output></label><input type="range" id="sfS" min="0" max="7" step="1" value="1"></div>
+<p class="src">Regla práctica de la documentación de Cloudera: cada archivo, carpeta y bloque ocupa unos 150 bytes de memoria en el NameNode.</p></div>
+<div class="res"><div class="rb one"><small>Como están</small><b id="sf1"></b><span id="sf1s"></span></div>
+<div class="rb many"><small>Mismos datos unidos en archivos de 128 MB</small><b id="sf2"></b><span id="sf2s"></span></div></div></div>
+${call('Además, al procesar, cada archivo pequeño suele convertirse en una tarea o partición aparte: miles de tareas que tardan más en arrancar que en trabajar. Solución: unir archivos antes de guardarlos, o escribir desde Spark con menos particiones (coalesce).')}`,
+mount:r=>{const NS=[1000,10000,100000,1e6,1e7,5e7,1e8],SZ=[0.01,0.1,1,4,16,64,128,512];
+const fm=b=>b>=1e9?(b/1e9).toFixed(1).replace('.',',')+' GB':b>=1e6?(b/1e6).toFixed(1).replace('.',',')+' MB':(b/1e3).toFixed(1).replace('.',',')+' KB';
+const fn=n=>n.toLocaleString('es');
+const up=()=>{const n=NS[+$('#sfN',r).value],s=SZ[+$('#sfS',r).value];$('#sfNO',r).textContent=fn(n);$('#sfSO',r).textContent=s<1?(s*1024)+' KB':s+' MB';
+const bl=n*Math.ceil(s/128),o1=n+bl;const tot=n*s,n2=Math.max(1,Math.ceil(tot/128)),o2=n2*2;
+$('#sf1',r).textContent=fm(o1*150);$('#sf1s',r).textContent=`${fn(o1)} objetos (archivos + bloques) · ${fn(bl)} tareas al procesar`;
+$('#sf2',r).textContent=fm(o2*150);$('#sf2s',r).textContent=`${fn(o2)} objetos · ${fn(n2)} tareas · mismos ${tot>=1024?(tot/1024).toFixed(1).replace('.',',')+' GB':tot.toFixed(1).replace('.',',')+' MB'} de datos`};
+$('#sfN',r).oninput=up;$('#sfS',r).oninput=up;up()}});
+
+/* 12 · Comandos */
+const HCMD=`# Crear una carpeta (y las intermedias)
+hdfs dfs -mkdir -p /datos/resenas
+
+# Subir un archivo local a HDFS
+hdfs dfs -put resenas.csv /datos/resenas/
+
+# Listar con tamaños legibles
+hdfs dfs -ls -h /datos/resenas
+
+# Ver las primeras líneas
+hdfs dfs -cat /datos/resenas/resenas.csv | head -5
+
+# Ver bloques, réplicas y en qué DataNodes están
+hdfs fsck /datos/resenas/resenas.csv -files -blocks -locations
+
+# Cambiar el número de réplicas de un archivo
+hdfs dfs -setrep -w 2 /datos/resenas/resenas.csv
+
+# Estado del clúster: capacidad y DataNodes vivos
+hdfs dfsadmin -report
+
+# Bajar un archivo de HDFS al disco local
+hdfs dfs -get /datos/resenas/resenas.csv copia_local.csv`;
+S.push({t:'map',kick:'HDFS · comandos',title:'Los comandos que usarán en la práctica',wide:true,lede:'hdfs dfs se parece a los comandos de Linux, con un guion delante. fsck y dfsadmin muestran lo que acabamos de simular.',
+body:()=>`<div class="tbl" style="--c:3"><div><span>Linux</span><span>HDFS</span><span>Qué hace</span></div>
+<div><span>mkdir -p</span><span>hdfs dfs -mkdir -p</span><span>Crear carpetas</span></div><div><span>cp (local a remoto)</span><span>hdfs dfs -put</span><span>Subir archivos</span></div><div><span>ls -lh</span><span>hdfs dfs -ls -h</span><span>Listar</span></div><div><span>cat</span><span>hdfs dfs -cat</span><span>Ver contenido</span></div><div><span>rm -r</span><span>hdfs dfs -rm -r</span><span>Borrar</span></div><div><span>(no existe)</span><span>hdfs fsck ... -blocks -locations</span><span>Ver bloques y réplicas</span></div></div>
+${codeBox('hcCp',HCMD)}`,mount:r=>copyBtn(r,'hcCp',HCMD)});
+
+/* 13 · Pausa */
+S.push({t:'shu',kick:'Pausa',title:'Pausa',lede:'Al volver: Spark, el motor que procesa los datos que HDFS guarda.',body:()=>`<div><button class="btn" data-timer="300">${ic('i-c')}Iniciar 5 minutos</button></div>`});
+
+/* 14 · Por qué Spark */
+S.push({t:'shu',kick:'Spark · por qué',title:'Spark: MapReduce sin volver al disco en cada paso',wide:true,lede:'Spark nació en la Universidad de California, Berkeley, en 2009, para acelerar los algoritmos iterativos que en MapReduce eran lentísimos.',
+body:()=>`<div class="panel body"><div><p style="font-weight:800;margin-bottom:8px">MapReduce · 3 iteraciones</p><div class="lane2" style="--jc:var(--faint)"><span class="j">Trabajo 1</span><span class="a">&rarr;</span><span class="io">disco (HDFS)</span><span class="a">&rarr;</span><span class="j">Trabajo 2</span><span class="a">&rarr;</span><span class="io">disco (HDFS)</span><span class="a">&rarr;</span><span class="j">Trabajo 3</span></div></div>
+<div><p style="font-weight:800;margin-bottom:8px">Spark · 3 iteraciones</p><div class="lane2" style="--jc:var(--red)"><span class="j">Etapa 1</span><span class="a">&rarr;</span><span class="io">memoria</span><span class="a">&rarr;</span><span class="j">Etapa 2</span><span class="a">&rarr;</span><span class="io">memoria</span><span class="a">&rarr;</span><span class="j">Etapa 3</span></div></div></div>
+<div class="cards">
+<div class="card"><h3>En memoria</h3><p>Los datos intermedios quedan en la RAM de los executors y solo se escriben en disco cuando no caben o cuando hay un shuffle.</p></div>
+<div class="card"><h3>Un plan completo</h3><p>Spark ve todos los pasos antes de ejecutar y los agrupa en etapas, en lugar de lanzar trabajos sueltos.</p></div>
+<div class="card"><h3>Una sola plataforma</h3><p>SQL, procesamiento por lotes, streaming y aprendizaje automático (MLlib) con la misma API, en Python, Scala, Java, R o SQL.</p></div>
+<div class="card"><h3>No reemplaza a HDFS</h3><p>Spark no guarda datos: los lee de HDFS, de la nube (S3, por ejemplo), de bases de datos o de archivos locales.</p></div></div>`});
+
+/* 15 · Arquitectura Spark */
+const ASP=[
+{n:'Driver',c:'--red',d:'Corre su programa, crea la SparkSession, construye el plan (DAG), lo divide en etapas y tareas, y reparte las tareas.',k:'Si el driver cae, la aplicación termina. Por eso collect() de muchos datos es peligroso: todo llega a la memoria del driver.'},
+{n:'Cluster manager',c:'--ink',d:'Asigna máquinas y memoria a la aplicación. Spark puede usar su propio gestor (Standalone), YARN de Hadoop o Kubernetes.',k:'En Colab usaremos local[*]: driver y executors en la misma máquina, un hilo por núcleo.'},
+{n:'Executors',c:'--map',d:'Procesos en los nodos que ejecutan las tareas y guardan particiones en memoria (cache).',k:'Cada executor tiene varios núcleos; cada núcleo ejecuta una tarea a la vez.'},
+{n:'Job, stage y task',c:'--shu',d:'Cada acción crea un job. El job se divide en stages (etapas) separadas por shuffles. Cada stage tiene una task (tarea) por partición.',k:'Ejemplo: 8 particiones y 2 etapas = 16 tareas.'}];
+S.push({t:'shu',kick:'Spark · arquitectura',title:'Un driver que planifica y muchos executors que calculan',wide:true,lede:'Es la misma idea del master y los workers, pero los executors viven toda la aplicación y guardan datos en memoria entre pasos.',
+body:()=>`<svg class="flowsvg" viewBox="0 0 760 250" role="img" aria-label="Driver, cluster manager y tres executors">
+<g class="bx" id="as0"><rect x="10" y="90" width="170" height="70" rx="12"/><text x="95" y="120" text-anchor="middle">Driver</text><text x="95" y="142" text-anchor="middle" style="font-size:12px;font-weight:600;fill:var(--faint)">SparkSession, plan</text></g>
+<g class="bx" id="as1"><rect x="280" y="10" width="190" height="56" rx="12"/><text x="375" y="44" text-anchor="middle">Cluster manager</text></g>
+${[0,1,2].map(k=>`<g class="bx" id="as2${k}"><rect x="${250+k*170}" y="170" width="150" height="70" rx="12"/><text x="${325+k*170}" y="198" text-anchor="middle">Executor ${k+1}</text><text x="${325+k*170}" y="220" text-anchor="middle" style="font-size:12px;font-weight:600;fill:var(--faint)">tareas + cache</text></g>`).join('')}
+<g class="bx" id="as3"><rect x="560" y="80" width="190" height="56" rx="12"/><text x="655" y="114" text-anchor="middle">job / stage / task</text></g>
+<path class="ar" d="M180 110 L280 45"/>${[0,1,2].map(k=>`<path class="ar" d="M180 140 L${325+k*170} 170"/>`).join('')}
+</svg>
+<div class="cards">${ASP.map(a=>`<div class="card xc" style="--tp:var(${a.c})"><h3>${a.n}</h3></div>`).join('')}</div>${hint('Toca cada pieza')}<div class="panel" id="asD"></div>`,
+mount:r=>explore(r,'.xc',$('#asD',r),(i,p)=>{const a=ASP[i];$$('.bx',r).forEach(b=>b.classList.toggle('on',b.id.startsWith('as'+i)));p.style.setProperty('--tp',`var(${a.c})`);p.innerHTML=det(a.n,[['Qué hace',a.d],['Para recordar',a.k]])})});
+
+/* 16 · RDD y linaje */
+S.push({t:'shu',kick:'Spark · tolerancia a fallos',title:'Si se pierde una partición, Spark la recalcula con su linaje',wide:true,lede:'Spark no copia los datos intermedios para protegerlos: recuerda la receta (el linaje) y rehace solo lo que se perdió.',
+body:()=>`<div class="panel body"><div class="pgrid" id="lgG" style="grid-template-columns:repeat(5,minmax(0,1fr))"></div><p class="log" id="lgL" aria-live="polite"></p></div>
+<div class="row"><button class="btn" id="lgF">Falla el executor que tiene la partición 3</button><button class="btn" id="lgR">Recalcular con el linaje</button><button class="btn gh" id="lgZ">Reiniciar</button></div>
+<div class="cards"><div class="card"><h3>Inmutable</h3><p>Un RDD o DataFrame nunca se modifica: cada transformación crea uno nuevo. Por eso siempre se puede rehacer.</p></div><div class="card"><h3>Linaje</h3><p>Es la cadena de transformaciones desde los datos de origen. Para recuperar la partición 3 basta releer el bloque 3 de HDFS y repetir filter y map solo sobre él.</p></div><div class="card"><h3>Diferencia con HDFS</h3><p>HDFS protege copiando (réplicas). Spark protege recordando cómo calcular (linaje). Son dos estrategias que se complementan.</p></div></div>`,
+mount:r=>{const H=['','textFile (bloque de HDFS)','filter','map','reduceByKey'];let st='ok';
+const draw=()=>{let h=H.map((x,i)=>`<div class="pcell h">${x||'Partición'}</div>`).join('');for(let p=1;p<=4;p++){h+=`<div class="pcell h">P${p}</div>`;for(let c=1;c<=4;c++){let cl='pcell',t='calculada';if(p===3&&st==='lost'&&c>=2){cl+=' lost';t='perdida'}if(p===3&&st==='re'&&c>=2&&c<=4){cl+=' re';t='recalculada'}if(c===1)t='en HDFS';h+=`<div class="${cl}">${t}</div>`}}$('#lgG',r).innerHTML=h;
+$('#lgL',r).textContent=st==='ok'?'Las 4 particiones pasaron por filter, map y reduceByKey.':st==='lost'?'El executor cayó: se perdió la partición 3 en memoria. El bloque original sigue a salvo en HDFS.':'Spark releyó solo el bloque 3 y repitió filter, map y reduceByKey sobre él. Las particiones 1, 2 y 4 no se tocaron.';
+$('#lgF',r).disabled=st!=='ok';$('#lgR',r).disabled=st!=='lost'};
+$('#lgF',r).onclick=()=>{st='lost';draw()};$('#lgR',r).onclick=()=>{st='re';draw()};$('#lgZ',r).onclick=()=>{st='ok';draw()};draw()}});
+
+/* 17 · Transformación o acción */
+S.push({t:'shu',kick:'Spark · transformación o acción',title:'¿Esta operación planifica o ejecuta?',wide:true,lede:'Clasifiquen cada operación antes de revelar. Regla: si devuelve otro RDD o DataFrame, es transformación; si devuelve un resultado o escribe, es acción.',
+body:()=>pr([
+{q:'<code>df.filter(df.estrellas == 5)</code>',a:'yes',n:'Transformación: devuelve otro DataFrame; no lee nada todavía.'},
+{q:'<code>df.count()</code>',a:'no',n:'Acción: devuelve un número, así que Spark tiene que ejecutar todo el plan.'},
+{q:'<code>rdd.map(lambda x: (x, 1))</code>',a:'yes',n:'Transformación de tipo estrecho (narrow): cada partición se procesa sola.'},
+{q:'<code>rdd.reduceByKey(add)</code>',a:'yes',n:'Transformación, aunque provoca un shuffle cuando se ejecute. No dispara nada por sí sola.'},
+{q:'<code>df.show(5)</code>',a:'no',n:'Acción: necesita filas reales para mostrarlas.'},
+{q:'<code>df.groupBy("ciudad").avg("gasto")</code>',a:'yes',n:'Transformación de tipo ancho (wide): planifica un shuffle por ciudad.'},
+{q:'<code>df.write.parquet("hdfs:///salida")</code>',a:'no',n:'Acción: escribe datos, así que ejecuta el plan completo.'},
+{q:'<code>rdd.take(10)</code>',a:'no',n:'Acción: devuelve 10 elementos al driver. Solo procesa las particiones necesarias.'}],'Transformación','Acción'),mount:predict});
+
+/* 18 · Evaluación perezosa y etapas */
+const OPS=[['map',0],['filter',0],['flatMap',0],['reduceByKey',1],['groupByKey',1],['join',1],['sortBy',1],['distinct',1]];
+S.push({t:'shu',kick:'Spark · evaluación perezosa',title:'Construyan un plan: nada se ejecuta hasta la acción',wide:true,lede:'Agreguen transformaciones. Spark solo las anota. Al pulsar una acción, divide el plan en etapas: cada operación ancha (en magenta) obliga a un shuffle y abre una etapa nueva.',
+body:()=>`<div class="row">${OPS.map((o,i)=>`<button class="btn gh" data-o="${i}" style="${o[1]?'border-color:var(--shu)':''}">.${o[0]}()</button>`).join('')}</div>
+<div class="panel body"><div class="plan" id="plP"></div><p class="log" id="plL"></p></div>
+<div class="row"><button class="btn" id="plA">Acción: .count()</button><button class="btn gh" id="plU">Quitar el último</button><button class="btn gh" id="plZ">Vaciar</button>
+<label class="f simc">Particiones<select id="plN"><option>4</option><option selected>8</option><option>16</option></select></label></div>
+<div class="stg" id="plS"></div>`,
+mount:r=>{let plan=[],ran=false;const draw=()=>{$('#plP',r).innerHTML=`<span class="op">textFile("hdfs:///datos")</span>`+plan.map(i=>`<span class="a" style="color:var(--faint)">&rarr;</span><span class="op${OPS[i][1]?' w':''}">.${OPS[i][0]}()</span>`).join('')+(ran?`<span class="a" style="color:var(--faint)">&rarr;</span><span class="op" style="border-color:var(--red)">.count()</span>`:'');
+if(!ran){$('#plL',r).textContent=`Plan con ${plan.length} transformación(es). Datos leídos hasta ahora: 0 bytes. Spark solo anotó los pasos.`;$('#plS',r).innerHTML='';return}
+const st=[[`textFile`]];plan.forEach(i=>{if(OPS[i][1])st.push([OPS[i][0]]);else st[st.length-1].push(OPS[i][0])});st[st.length-1].push('count');const n=+$('#plN',r).value;
+$('#plS',r).innerHTML=st.map((s,k)=>`<div class="stage" style="animation-delay:${k*120}ms"><b>Etapa ${k+1} · ${n} tareas</b>${s.map(x=>`<span class="op">${x}</span>`).join('')}</div>`).join('');
+$('#plL',r).textContent=`Job ejecutado: ${st.length} etapa(s), ${st.length-1} shuffle(s) y ${st.length*n} tareas en total. Las operaciones estrechas seguidas se ejecutan juntas en la misma etapa (pipelining).`};
+$$('[data-o]',r).forEach(b=>b.onclick=()=>{plan.push(+b.dataset.o);ran=false;draw()});$('#plA',r).onclick=()=>{ran=true;draw()};$('#plU',r).onclick=()=>{plan.pop();ran=false;draw()};$('#plZ',r).onclick=()=>{plan=[];ran=false;draw()};$('#plN',r).onchange=draw;plan=[2,0,3];draw()}});
+
+/* 19 · Estrechas y anchas */
+S.push({t:'shu',kick:'Spark · estrechas y anchas',title:'Transformaciones estrechas y anchas',wide:true,lede:'La diferencia decide si los datos tienen que viajar por la red. Es el mismo shuffle de MapReduce, ahora dentro de un plan más grande.',
+body:()=>`<div class="cards">
+<div class="card" style="--tp:var(--map)"><span class="tg">Estrecha (narrow)</span><h3>Cada partición sigue sola</h3><p>Cada partición de salida depende de una sola partición de entrada. No hay red de por medio y Spark encadena varias en la misma tarea.</p><p><b>Ejemplos:</b> map, filter, flatMap, select, withColumn, union.</p></div>
+<div class="card" style="--tp:var(--shu)"><span class="tg">Ancha (wide)</span><h3>Hace falta un shuffle</h3><p>Una partición de salida necesita datos de muchas particiones de entrada, porque hay que juntar por clave u ordenar. Los datos se escriben, viajan por la red y empieza una etapa nueva.</p><p><b>Ejemplos:</b> groupBy, reduceByKey, join, distinct, orderBy, repartition.</p></div></div>
+${call('Regla de rendimiento: el shuffle es lo más costoso. Filtren y seleccionen columnas antes de agrupar o unir, y prefieran reduceByKey a groupByKey, porque combina dentro de cada partición antes del shuffle, igual que el combiner de MapReduce.')}
+${disc('Pregunta rápida','En el conteo de palabras: textFile, flatMap, map, reduceByKey, sortBy. ¿Cuántas etapas tiene?',60)}`});
+
+/* 20 · Cache */
+S.push({t:'shu',kick:'Spark · cache',title:'cache(): guardar en memoria lo que se va a reutilizar',wide:true,lede:'Cada acción recalcula el plan desde el origen, salvo que una parte esté en cache. Activen el cache y comparen tres acciones sobre los mismos datos limpios.',
+body:()=>`<label class="tog"><input type="checkbox" id="caC">Usar <code>datos_limpios.cache()</code></label>
+<div class="panel body"><div class="gantt" id="caG"></div><p class="big" id="caT"></p><p class="src">Tiempos ilustrativos: leer de HDFS 40 s, limpiar 20 s, cada consulta sobre datos en memoria 5 s.</p></div>
+<div class="cards">
+<div class="card"><h3>Cuándo usarlo</h3><p>Cuando el mismo DataFrame se usa en varias acciones: explorar, entrenar un modelo con varias iteraciones, consultas repetidas.</p></div>
+<div class="card"><h3>Es perezoso</h3><p><code>cache()</code> no guarda nada al llamarlo: guarda la primera vez que una acción calcula esos datos.</p></div>
+<div class="card"><h3>Niveles</h3><p><code>persist()</code> permite elegir: solo memoria, memoria y disco, o solo disco. En un RDD, <code>cache()</code> es solo memoria; en un DataFrame usa memoria y disco.</p></div>
+<div class="card"><h3>Liberar</h3><p><code>unpersist()</code> libera la memoria cuando ya no se necesita. El cache de algo que se usa una sola vez solo gasta RAM.</p></div></div>`,
+mount:r=>{const draw=()=>{const on=$('#caC',r).checked,ax=190;const rows=[];let t=0;['count()','groupBy().show()','write.parquet()'].forEach((a,i)=>{if(!on||i===0){rows.push([a,t,40,'leer','--faint']);rows.push([a,t+40,20,'limpiar','--map']);rows.push([a,t+60,5,'consulta','--red']);t+=65}else{rows.push([a,t,5,'consulta (desde cache)','--ok']);t+=5}});
+const acts=['count()','groupBy().show()','write.parquet()'];$('#caG',r).innerHTML=acts.map(a=>`<div class="gr"><span>${a}</span><div class="gt">${rows.filter(x=>x[0]===a).map(x=>`<i style="left:${x[1]/ax*100}%;width:${x[2]/ax*100}%;--bc:var(${x[4]})">${x[2]/ax>.08?x[3]:''}</i>`).join('')}</div></div>`).join('');$('#caT',r).textContent=`Tiempo total: ${t} s`};$('#caC',r).onchange=draw;draw()}});
+
+/* 21 · DataFrames y SQL */
+const DF=[
+{n:'DataFrame',d:'Datos en filas y columnas con nombre y tipo, repartidos en particiones. Se manipula con métodos como select, filter, groupBy y join.',k:'Es la API recomendada hoy; los RDD quedan para casos especiales.'},
+{n:'Spark SQL',d:'Un DataFrame puede registrarse como vista y consultarse con SQL: createOrReplaceTempView("resenas") y luego spark.sql("SELECT ...").',k:'SQL y DataFrames generan el mismo plan: se puede elegir el que resulte más claro.'},
+{n:'Catalyst (optimizador)',d:'Reescribe el plan antes de ejecutarlo: aplica filtros lo antes posible, lee solo las columnas necesarias y elige cómo unir tablas.',k:'Por eso un DataFrame suele ser más rápido que el mismo cálculo escrito a mano con RDD.'},
+{n:'Tungsten (ejecución)',d:'Guarda los datos en memoria en formato binario compacto y genera código optimizado para cada consulta.',k:'Menos memoria usada y menos trabajo para el recolector de basura de Java.'},
+{n:'AQE (ejecución adaptativa)',d:'Ajusta el plan mientras se ejecuta: une particiones pequeñas después de un shuffle, cambia la estrategia de join y reparte claves muy desbalanceadas.',k:'Está activado por defecto desde Spark 3.2. explain() muestra el plan final.'}];
+S.push({t:'shu',kick:'Spark · DataFrames y SQL',title:'DataFrames: decir qué quiero y dejar que Spark decida cómo',wide:true,lede:'Con RDD, el programador decide cada paso. Con DataFrames y SQL, describe el resultado y Spark optimiza el plan.',
+body:()=>`<div class="cards">${DF.map(x=>`<div class="card xc"><h3>${x.n}</h3></div>`).join('')}</div>${hint('Toca cada pieza')}<div class="panel" id="dfD"></div>
+<div class="cards"><div>${codeBox('dfA',`# DataFrame
+(df.filter(df.estrellas >= 4)
+   .groupBy("ciudad")
+   .agg(F.avg("gasto").alias("gasto_prom"))
+   .orderBy(F.desc("gasto_prom"))
+   .show())`)}</div><div>${codeBox('dfB',`# El mismo cálculo en SQL
+df.createOrReplaceTempView("resenas")
+spark.sql("""
+  SELECT ciudad, AVG(gasto) AS gasto_prom
+  FROM resenas WHERE estrellas >= 4
+  GROUP BY ciudad ORDER BY gasto_prom DESC
+""").show()`)}</div></div>`,
+mount:r=>explore(r,'.xc',$('#dfD',r),(i,p)=>{const x=DF[i];p.style.setProperty('--tp','var(--shu)');p.innerHTML=det(x.n,[['Qué es',x.d],['Para recordar',x.k]])})});
+
+/* 22 · Particiones */
+S.push({t:'shu',kick:'Spark · particiones',title:'¿Cuántas particiones? Ni muy pocas ni demasiadas',wide:true,lede:'Cada partición es una tarea y cada núcleo ejecuta una tarea a la vez. Muevan el control: con pocas particiones sobran núcleos ociosos; con demasiadas, el costo de arrancar tareas domina.',
+body:()=>`<div class="simc"><label class="f">Particiones <output id="ptO" class="mono"></output><input type="range" id="ptS" min="0" max="8" value="3" style="width:240px"></label><label class="f">Núcleos<select id="ptC"><option>4</option><option selected>8</option><option>16</option></select></label></div>
+<div class="calc"><div class="panel"><div class="waves" id="ptW"></div><p class="src" style="margin-top:8px">Cada fila es un núcleo; cada bloque, una tarea. Gris = núcleo ocioso.</p></div>
+<div class="res"><div class="rb many"><small>Tiempo estimado</small><b id="ptT"></b><span id="ptTs"></span></div><div class="rb one"><small>Uso de los núcleos</small><b id="ptU"></b><span id="ptUs"></span></div></div></div>
+${call('Guía de la documentación de Spark: unas 2 a 3 tareas por núcleo. Tras un shuffle, los DataFrames usan 200 particiones por defecto (spark.sql.shuffle.partitions); con pocos datos es demasiado, aunque AQE las une automáticamente.')}`,
+mount:r=>{const PS=[1,2,4,8,16,24,64,200,1000];const up=()=>{const p=PS[+$('#ptS',r).value],c=+$('#ptC',r).value,W=120,ov=0.4;const per=W/p,waves=Math.ceil(p/c),t=waves*(per+ov);$('#ptO',r).textContent=p;
+const shown=Math.min(waves,40);let h='';for(let k=0;k<c;k++){h+=`<div style="display:grid;grid-template-columns:repeat(${shown},minmax(0,1fr));gap:2px">`;for(let w=0;w<shown;w++){h+=`<div class="wv${w*c+k<p?'':' e'}"></div>`}h+='</div>'}$('#ptW',r).innerHTML=h+(waves>40?`<p class="src">... ${waves} rondas en total</p>`:'');
+$('#ptT',r).textContent=t.toFixed(1).replace('.',',')+' s';$('#ptTs',r).textContent=`${waves} ronda(s) de tareas · trabajo total 120 s de CPU · 0,4 s de arranque por tarea`;$('#ptU',r).textContent=Math.round(W/(t*c)*100)+' %';$('#ptUs',r).textContent=p<c?`${c-p} núcleos sin trabajo`:'todos los núcleos ocupados'};$('#ptS',r).oninput=up;$('#ptC',r).onchange=up;up()}});
+
+/* 23 · Localidad */
+const LOC=[['PROCESS_LOCAL','El dato ya está en la memoria del mismo executor (por ejemplo, en cache).','--ok'],['NODE_LOCAL','El dato está en el disco del mismo nodo, en un bloque de HDFS. Se lee sin usar la red.','--map'],['RACK_LOCAL','El dato está en otro nodo del mismo rack: viaja por el switch del rack.','--shu'],['ANY','El dato está en otro rack: cruza la red central, la opción más lenta.','--bad']];
+S.push({t:'red',kick:'Juntos · localidad',title:'Spark lee de HDFS y lleva cada tarea a donde está su bloque',wide:true,lede:'Al leer un archivo de HDFS, Spark pregunta al NameNode dónde está cada bloque y trata de ejecutar cada tarea en un nodo que ya lo tenga, como hacía MapReduce.',
+body:()=>`<div class="cards">${LOC.map(x=>`<div class="card" style="--tp:var(${x[2]})"><span class="tg">Nivel de localidad</span><h3>${x[0]}</h3><p>${x[1]}</p></div>`).join('')}</div>
+${call('Si el nodo ideal está ocupado, Spark espera un momento (spark.locality.wait, 3 s por defecto) y luego acepta el siguiente nivel. La interfaz web de Spark muestra el nivel que obtuvo cada tarea.')}
+<div class="tbl" style="--c:2"><div><span>Al leer de HDFS</span><span>Resultado en Spark</span></div><div><span>Un archivo de 1 GB con bloques de 128 MB</span><span>8 particiones, una por bloque</span></div><div><span>10 000 archivos de 100 KB</span><span>Del orden de miles de particiones pequeñas: hay que unirlas</span></div><div><span>Ruta</span><span><code>hdfs://namenode:9000/datos/resenas.csv</code></span></div></div>`});
+
+/* 24 · CSV vs Parquet */
+const COLS=[['id',4],['cafeteria',14],['ciudad',9],['fecha',10],['estrellas',1],['gasto',5],['texto',57]];
+S.push({t:'red',kick:'Juntos · formatos',title:'CSV frente a Parquet: leer solo lo que se necesita',wide:true,lede:'CSV guarda fila por fila: para leer una columna hay que leer todas. Parquet guarda columna por columna, comprimido y con su esquema. Elijan las columnas que usaría su consulta.',
+body:()=>`<div class="cols" id="pqC">${COLS.map((c,i)=>`<label><input type="checkbox" data-i="${i}"${[1,4].includes(i)?' checked':''}>${c[0]}</label>`).join('')}</div>
+<div class="calc"><div class="panel"><p style="font-weight:800;margin-bottom:6px">Lo que se lee del disco (en color)</p><div class="colgrid" id="pqG"></div></div>
+<div class="res"><div class="rb one"><small>CSV: 1 GB de reseñas</small><b id="pqA"></b><span>Siempre se leen todas las columnas</span></div><div class="rb many"><small>Parquet: los mismos datos</small><b id="pqB"></b><span id="pqBs"></span></div></div></div>
+${call('Parquet además guarda mínimos y máximos por grupo de filas: un filtro como fecha >= 2026-06-01 puede saltar grupos completos sin leerlos (predicate pushdown). Con partitionBy("ciudad"), cada ciudad queda en su propia carpeta de HDFS.')}`,
+mount:r=>{const up=()=>{const sel=$$('#pqC input',r).filter(x=>x.checked).map(x=>+x.dataset.i);const tot=COLS.reduce((a,c)=>a+c[1],0),s=sel.reduce((a,i)=>a+COLS[i][1],0);
+$('#pqG',r).style.gridTemplateColumns=COLS.map(c=>c[1]+'fr').join(' ');let h='';for(let k=0;k<8;k++)h+=COLS.map((c,i)=>`<div class="${sel.includes(i)?'r':''}" title="${c[0]}"></div>`).join('');$('#pqG',r).innerHTML=h;
+$('#pqA',r).textContent='1 000 MB';const mb=Math.round(1000*s/tot*0.35);$('#pqB',r).textContent=mb+' MB';$('#pqBs',r).textContent=`${sel.length} de ${COLS.length} columnas, con compresión aproximada de 3 a 1`};$$('#pqC input',r).forEach(x=>x.onchange=up);up()}});
+
+/* 25 · Código */
+const SCODE=[
+{t:'1 · RDD desde HDFS',c:`sc = spark.sparkContext
+lineas = sc.textFile("hdfs://localhost:9000/datos/resenas/resenas.csv")
+print("Particiones:", lineas.getNumPartitions())   # una por bloque
+
+encabezado = lineas.first()
+por_cafeteria = (lineas.filter(lambda l: l != encabezado)
+                       .map(lambda l: l.split(","))
+                       .map(lambda c: (c[1], 1))          # (cafeteria, 1)
+                       .reduceByKey(lambda a, b: a + b))  # shuffle
+print(por_cafeteria.collect())`},
+{t:'2 · DataFrame y SQL',c:`from pyspark.sql import functions as F
+
+df = spark.read.csv("hdfs://localhost:9000/datos/resenas/resenas.csv",
+                    header=True, inferSchema=True)
+df.printSchema()
+
+(df.groupBy("cafeteria")
+   .agg(F.round(F.avg("estrellas"), 2).alias("promedio"), F.count("*").alias("resenas"))
+   .orderBy(F.desc("promedio"))
+   .show())
+
+df.createOrReplaceTempView("resenas")
+spark.sql("""SELECT ciudad, ROUND(SUM(gasto), 2) AS total
+             FROM resenas GROUP BY ciudad ORDER BY total DESC""").show()`},
+{t:'3 · Guardar en Parquet',c:`ruta = "hdfs://localhost:9000/datos/resenas_parquet"
+(df.write.mode("overwrite")
+   .partitionBy("ciudad")          # una carpeta por ciudad
+   .parquet(ruta))
+
+p = spark.read.parquet(ruta)
+consulta = p.filter(F.col("ciudad") == "Píllaro").select("cafeteria", "estrellas")
+consulta.explain()                 # buscar PartitionFilters y PushedFilters
+consulta.groupBy("cafeteria").count().show()`},
+{t:'4 · Cache y particiones',c:`limpios = df.filter(F.col("estrellas").isNotNull()).cache()
+limpios.count()                    # primera acción: calcula y guarda en memoria
+limpios.groupBy("ciudad").count().show()   # ya sale de la memoria
+
+print(limpios.rdd.getNumPartitions())
+pocos = limpios.coalesce(1)        # menos particiones = menos archivos al escribir
+limpios.unpersist()`}];
+S.push({t:'red',kick:'Juntos · código',title:'El código que usarán en la práctica',wide:true,lede:'Una vista previa. En Colab, el NameNode estará en localhost:9000.',
+body:()=>`<div class="tabs" id="scT">${SCODE.map((c,i)=>`<button data-i="${i}">${c.t}</button>`).join('')}</div><div id="scB"></div>`,
+mount:r=>{const show=i=>{$$('#scT button',r).forEach((b,j)=>b.classList.toggle('on',i===j));$('#scB',r).innerHTML=codeBox('scCp',SCODE[i].c);copyBtn(r,'scCp',SCODE[i].c)};$$('#scT button',r).forEach(b=>b.onclick=()=>show(+b.dataset.i));show(0)}});
+
+/* 26 · Buenas prácticas */
+S.push({t:'red',kick:'Juntos · buenas prácticas',title:'¿Buena o mala práctica?',wide:true,lede:'Situaciones reales en proyectos con HDFS y Spark. Voten y revelen.',
+body:()=>pr([
+{q:'Hacer <code>df.collect()</code> sobre una tabla de 500 GB para revisarla.',a:'no',n:'Mala: todas las filas viajan a la memoria del driver y el programa cae. Para revisar se usa show() o take().'},
+{q:'Filtrar las filas y elegir las columnas antes de un <code>join</code>.',a:'yes',n:'Buena: menos datos en el shuffle. Catalyst lo hace en muchos casos, pero conviene escribirlo así.'},
+{q:'Guardar 2 millones de archivos JSON de 5 KB en HDFS.',a:'no',n:'Mala: saturan la memoria del NameNode y generan millones de tareas. Mejor unirlos en archivos grandes o en Parquet.'},
+{q:'Usar <code>cache()</code> en un DataFrame que se consulta 10 veces en el análisis.',a:'yes',n:'Buena: se calcula una vez y las demás consultas salen de la memoria.'},
+{q:'Usar <code>groupByKey().mapValues(sum)</code> para sumar por clave en un RDD.',a:'no',n:'Mala: groupByKey envía todos los valores por la red. reduceByKey suma primero dentro de cada partición.'},
+{q:'Guardar resultados intermedios en Parquet en lugar de CSV.',a:'yes',n:'Buena: ocupa menos, conserva tipos y permite leer solo las columnas necesarias.'}],'Buena','Mala'),mount:predict});
+
+/* 27 · Ticket */
+const TQ=[
+{q:'¿Qué guarda el NameNode?',o:['Los bloques de datos de cada archivo','Los metadatos: archivos, carpetas y ubicación de los bloques','Una copia de seguridad de los DataNodes'],a:1,e:'Solo metadatos. Los datos viven en los DataNodes y viajan directamente entre ellos y el cliente.'},
+{q:'Con réplica 3 y política por defecto, ¿dónde quedan las copias de un bloque?',o:['En tres nodos del mismo rack','Una en un nodo y dos en otro rack distinto, en nodos diferentes','En tres racks distintos'],a:1,e:'Así el bloque sobrevive a la caída de un rack completo sin enviar todas las copias entre racks.'},
+{q:'df.filter(...).groupBy(...).count() sin ninguna acción después: ¿qué hace Spark?',o:['Ejecuta el filtro y el groupBy','Solo anota el plan; no lee datos','Lee los datos pero no los agrupa'],a:1,e:'Ojo: aquí count() es una agregación del groupBy y devuelve un DataFrame; sigue siendo una transformación. Nada se ejecuta hasta show(), collect() o write.'},
+{q:'Si un executor cae, ¿cómo recupera Spark sus particiones?',o:['Desde réplicas que Spark guarda en otros executors','Recalculándolas con el linaje desde los datos de origen','No puede: hay que reiniciar la aplicación'],a:1,e:'Repite solo las transformaciones necesarias sobre los bloques de origen, que siguen a salvo en HDFS.'}];
+S.push({t:'ink',kick:'Cierre · ticket de salida',title:'Cuatro preguntas antes de salir',wide:true,lede:'Respondan en una hoja; luego se revisan juntos aquí. La tercera tiene trampa.',
+body:()=>`<div class="cards">${TQ.map((t,i)=>`<div class="card"><span class="tg">Pregunta ${i+1}</span><h3>${t.q}</h3><div class="mc" data-q="${i}">${t.o.map((o,j)=>`<button class="pb" data-j="${j}">${o}</button>`).join('')}</div><p class="note" style="display:none"></p></div>`).join('')}</div>
+<div><button class="btn" data-timer="300">${ic('i-c')}Iniciar 5 minutos</button></div>`,
+mount:r=>$$('.mc',r).forEach(m=>{const t=TQ[+m.dataset.q];$$('.pb',m).forEach(b=>b.onclick=()=>{if(m.dataset.done)return;m.dataset.done=1;$$('.pb',m).forEach(x=>x.disabled=true);const j=+b.dataset.j;b.classList.add(j===t.a?'ok':'no');$(`[data-j="${t.a}"]`,m).classList.add('ok');const n=m.nextElementSibling;n.textContent=t.e;n.style.display='block'})})});
+
+/* 28 · Práctica */
+S.push({t:'ink',kick:'Cierre · lo que viene',title:'La práctica: HDFS y Spark en Google Colab',wide:true,lede:'Propuesta de práctica. Colab es gratuito con una cuenta de Google y no requiere instalar nada en los equipos del laboratorio.',
+body:()=>`<div class="cards">
+<div class="card" style="--tp:var(--map)"><span class="tg">Parte 1</span><h3>Levantar HDFS</h3><p>Instalar Hadoop en modo de un solo nodo dentro de Colab, arrancar NameNode y DataNode, subir datos con hdfs dfs y revisar bloques con fsck.</p></div>
+<div class="card" style="--tp:var(--shu)"><span class="tg">Parte 2</span><h3>Spark sobre HDFS</h3><p>Leer desde hdfs://, contar con RDD, ver etapas y particiones, y repetir el análisis con DataFrames y Spark SQL.</p></div>
+<div class="card" style="--tp:var(--red)"><span class="tg">Parte 3</span><h3>Parquet, cache y retos</h3><p>Guardar en Parquet particionado, medir el efecto de cache y resolver retos de un escenario de la práctica anterior, ahora en Spark.</p></div></div>
+<div class="stmt" style="--tp:var(--ink)">Idea para llevarse: <strong>HDFS reparte y copia los datos; Spark lleva el cálculo a esos datos y los mantiene en memoria.</strong></div>`});
+
+/* ---------- motor del deck ---------- */
+let RM=false;try{RM=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+const T=S.length;let cur=0;
+const slideEl=$('#slide'),stage=$('#stage');
+function render(i){const s=S[i];cur=i;const tp=`var(${TP[s.t]||'--ink'})`;slideEl.style.setProperty('--tp',tp);slideEl.className='slide'+(s.wide?' wide':'');
+const b=typeof s.body==='function'?s.body():(s.body||'');
+slideEl.innerHTML=s.cover?`<div class="inner">${b}</div>`:`<div class="inner"><div class="kick"><i></i>${s.kick}</div><h1 class="t">${s.title}</h1>${s.lede?`<p class="lede">${s.lede}</p>`:''}<div class="body">${b}</div></div>`;
+$$('.inner>*',slideEl).forEach((e,k)=>e.style.setProperty('--i',k));
+$$('[data-timer]',slideEl).forEach(x=>x.addEventListener('click',()=>{Tm.set(+x.dataset.timer);Tm.start();tOpen(true)}));
+if(s.mount)s.mount(slideEl);stage.scrollTop=0;chrome()}
+function go(i){i=Math.max(0,Math.min(T-1,i));render(i);try{history.replaceState(null,'','#d'+(i+1))}catch(e){}}
+const track=$('#track');
+track.innerHTML=SECS.map((s,i)=>`<button class="sn" data-k="${i}" style="--sc:var(${TP[s.t]})" aria-label="Ir a ${s.l}"><i></i><span>${s.l}</span></button>`).join('');
+$$('.sn',track).forEach(b=>b.onclick=()=>go(SECS[+b.dataset.k].r[0]));
+function chrome(){const k=secOf(cur);$$('.sn',track).forEach((b,i)=>{b.classList.toggle('act',i===k);b.classList.toggle('done',i<k)});$('#cnt').textContent=String(cur+1).padStart(2,'0')+' / '+T;$('#bPrev').disabled=cur===0;$('#bNext').disabled=cur===T-1;if(!$('#ov').hidden)ovBuild()}
+$('#bPrev').onclick=()=>go(cur-1);$('#bNext').onclick=()=>go(cur+1);
+function ovBuild(){$('#ovg').innerHTML=S.map((s,i)=>{const sc=SECS[secOf(i)];return `<button class="ovc${i===cur?' cur':''}" data-i="${i}" style="--sc:var(${TP[sc.t]})"><small>${String(i+1).padStart(2,'0')} · ${sc.l}</small><span>${s.title}</span></button>`}).join('');$$('.ovc').forEach(c=>c.onclick=()=>{go(+c.dataset.i);ov(false)})}
+function ov(show){$('#ov').hidden=!show;$('#bOv').setAttribute('aria-pressed',show);if(show)ovBuild()}
+$('#bOv').onclick=()=>ov($('#ov').hidden);$('#bOvX').onclick=()=>ov(false);
+$('#bFs').onclick=()=>{try{if(!document.fullscreenElement){const p=document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{})}else document.exitFullscreen()}catch(e){}};
+const Tm=(()=>{let tot=300,rem=300,run=false,id=null;const f=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+const draw=()=>{$('#tpd').textContent=f(rem);$('#tMini').textContent=f(rem);$('#tpd').classList.toggle('low',rem<=30&&rem>0);$('#tStart').textContent=run?'Pausar':'Iniciar'};
+const stop=()=>{run=false;if(id){clearInterval(id);id=null}};
+return{set(s){stop();tot=rem=s;draw()},start(){if(run||rem<=0)return;run=true;id=setInterval(()=>{rem--;if(rem<=0){rem=0;stop()}draw()},1000);draw()},toggle(){run?(stop(),draw()):this.start()},reset(){stop();rem=tot;draw()},draw}})();
+Tm.draw();
+function tOpen(show){$('#tp').hidden=!show;$('#bTimer').setAttribute('aria-pressed',show)}
+$('#bTimer').onclick=()=>tOpen($('#tp').hidden);$('#tStart').onclick=()=>Tm.toggle();$('#tReset').onclick=()=>Tm.reset();
+$$('#tp [data-min]').forEach(b=>b.onclick=()=>Tm.set(+b.dataset.min*60));
+addEventListener('keydown',e=>{const tg=(document.activeElement||{}).tagName||'';if(['INPUT','TEXTAREA','SELECT'].includes(tg))return;
+if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();go(cur+1)}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(cur-1)}
+else if(e.key==='Home')go(0);else if(e.key==='End')go(T-1);else if(e.key==='o'||e.key==='O')ov($('#ov').hidden);else if(e.key==='f'||e.key==='F')$('#bFs').click();else if(e.key==='t'||e.key==='T')tOpen($('#tp').hidden);else if(e.key==='Escape'){ov(false);tOpen(false)}});
+let tx=null;stage.addEventListener('touchstart',e=>{tx=e.changedTouches[0].clientX},{passive:true});
+stage.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>70&&!e.target.closest('input,textarea,select,.code,.lanes'))dx<0?go(cur+1):go(cur-1);tx=null},{passive:true});
+const m=/^#d(\d+)$/.exec(location.hash||'');render(m?Math.max(0,Math.min(T-1,+m[1]-1)):0);
+}
+</script>
+</body>
+</html>
