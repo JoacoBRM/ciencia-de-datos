@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diseño defensivo de agentes de IA</title>
+<meta name="claude:search" content="Presentación web interactiva para una clase universitaria sobre diseño defensivo de agentes de IA: el ciclo de un agente, superficie de riesgo, principios de seguridad (LLM como usuario no confiable, identidad desde la sesión, reglas en código, mínimo privilegio, secretos fuera del prompt, datos no confiables, humano en el bucle, bitácora), defensa en profundidad, pruebas de controles, lista de verificación y práctica de revisión de código.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf2,#0d1c24);--pan:light-dark(#ffffff,#13262f);--sun:light-dark(#eef0e4,#0a161c);
+--ink:light-dark(#13242e,#e6f0f3);--soft:light-dark(#4a5b66,#a9bcc5);--faint:light-dark(#6e7d86,#7f949e);--line:light-dark(#d9ddd0,#24404c);
+--map:light-dark(#1a7fa0,#5fc0de);--map-s:light-dark(#d8eef5,#133846);
+--shu:light-dark(#c4106f,#f06aae);--shu-s:light-dark(#fbe0ee,#3a1529);
+--red:light-dark(#a8551b,#e39a5f);--red-s:light-dark(#f5e4d6,#3a2414);
+--ok:light-dark(#2d7a46,#74d197);--ok-s:light-dark(#dcefe2,#16301f);--bad:light-dark(#b3261e,#f08a7f);--bad-s:light-dark(#f7e0dd,#3a1d1a);
+--on:light-dark(#ffffff,#0d1c24);--sh:0 10px 28px light-dark(rgba(19,36,46,.12),rgba(0,0,0,.45))}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 Overpass,'Segoe UI',system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol{margin:0}ul,ol{padding-left:1.15em}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+code,pre,.mono{font-family:'Overpass Mono',ui-monospace,Menlo,monospace}
+:focus-visible{outline:3px solid var(--tp,var(--map));outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px max(16px,2vw);background:var(--pan);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px}.brand svg{width:32px;height:32px;flex:none}
+.brand b{display:block;font-weight:800;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand span{display:block;font-size:13px;color:var(--faint);line-height:1.2}
+.tools{display:flex;gap:6px}
+.ib{height:40px;min-width:40px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--pan);display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:var(--soft)}
+.ib:hover{background:var(--sun);color:var(--ink)}.ib[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ib svg{width:18px;height:18px}
+@media(max-width:600px){.brand span,#tMini{display:none}.brand b{white-space:normal;font-size:14px}}
+.stage{flex:1;overflow-y:auto;overflow-x:hidden}
+.slide{min-height:100%;display:flex;flex-direction:column;justify-content:center;padding:clamp(20px,3.5vw,44px) max(16px,4vw)}
+.slide.wide{justify-content:flex-start}
+.inner{width:100%;max-width:1180px;margin:0 auto}
+.inner>*{animation:up .5s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i,0)*60ms)}
+@keyframes up{from{opacity:0;translate:0 14px}to{opacity:1;translate:0 0}}
+.kick{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;color:var(--tp);margin-bottom:8px}
+.kick i{width:12px;height:12px;border-radius:3px;background:var(--tp)}
+h1.t{font-weight:800;font-size:clamp(30px,1.4rem + 2vw,46px);line-height:1.06;letter-spacing:-.02em;text-wrap:balance;margin-bottom:10px}
+.lede{font-size:clamp(17px,1rem + .3vw,20px);color:var(--soft);max-width:68ch;margin-bottom:22px;text-wrap:pretty}
+.body{display:flex;flex-direction:column;gap:18px}
+.src{font-size:13px;color:var(--faint)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid transparent;background:var(--tp,var(--ink));color:var(--on);font-weight:800;font-size:15px}
+.btn.gh{background:var(--pan);border-color:var(--line);color:var(--ink)}
+.btn svg{width:16px;height:16px}
+.btn.gh.on{background:var(--tp);color:var(--on);border-color:var(--tp)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.panel{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.card h3{font-weight:800;font-size:19px;line-height:1.2}
+.card p,.card li{color:var(--soft);font-size:16px}
+.card .tg{font-size:14px;font-weight:600;color:var(--tp)}
+.xc{cursor:pointer;transition:translate .2s,box-shadow .2s,border-color .2s;border:2px solid var(--line);text-align:left}
+.xc:hover{translate:0 -3px;box-shadow:var(--sh)}
+.xc.on{border-color:var(--tp);box-shadow:var(--sh);background:color-mix(in srgb,var(--tp) 8%,var(--pan))}
+.det{display:flex;flex-direction:column;gap:10px;animation:up .35s}
+.det h3{font-weight:800;font-size:22px;color:var(--tp)}
+.dr{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;font-size:16px}
+.dr b{font-size:14px;color:var(--faint);padding-top:2px}
+@media(max-width:600px){.dr{grid-template-columns:1fr;gap:2px}}
+.hint{font-size:14px;font-weight:600;color:var(--tp);display:flex;align-items:center;gap:8px}
+.hint::before{content:'';width:9px;height:9px;border-radius:99px;background:var(--tp)}
+.stmt{font-size:20px;font-weight:600;line-height:1.4;padding:18px 22px;border-radius:16px;background:color-mix(in srgb,var(--tp) 12%,var(--pan));border-left:6px solid var(--tp)}
+.call{display:flex;gap:12px;align-items:flex-start;padding:14px 18px;border-radius:14px;background:var(--pan);border:1px solid var(--line)}
+.call svg{width:22px;height:22px;flex:none;color:var(--tp);margin-top:2px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:820px){.two{grid-template-columns:1fr}}
+/* portada */
+.cover{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.cover h1{font-weight:800;font-size:clamp(40px,2rem + 3.4vw,72px);line-height:1;letter-spacing:-.03em;margin-bottom:14px}
+.cover h1 em{font-style:normal;display:block;font-size:.4em;letter-spacing:-.01em;color:var(--soft);font-weight:600;margin-top:12px;line-height:1.25}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 22px}
+.pill{font-size:14px;padding:6px 12px;border-radius:999px;background:var(--sun);color:var(--soft);font-weight:600}
+@media(max-width:820px){.cover{grid-template-columns:1fr}.cover .pic{order:-1;max-width:460px}}
+svg.dg{width:100%;height:auto;overflow:visible}
+svg.dg text{font-family:Overpass,sans-serif;font-weight:800;font-size:15px;fill:var(--ink)}
+svg.dg .lab{font-size:13px;fill:var(--soft);font-weight:600}
+/* ciclo */
+.loop g{cursor:pointer}.loop g rect{transition:stroke-width .2s}
+.loop g.on rect{stroke-width:4}
+/* predicción */
+.pl{display:flex;flex-direction:column;gap:10px}
+.pr{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:var(--pan)}
+.pr .q{flex:1;min-width:230px;font-size:17px}
+.pb{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--sun);font-size:15px;font-weight:600}
+.pb.ok{background:var(--ok-s);color:var(--ok);border-color:var(--ok)}
+.pb.no{background:var(--bad-s);color:var(--bad);border-color:var(--bad)}
+.pb[disabled]{pointer-events:none}
+.note{display:none;flex-basis:100%;font-size:16px;color:var(--soft);padding-top:8px;border-top:1px dashed var(--line)}
+.pr.sh .note{display:block;animation:up .4s}
+.mc{display:flex;flex-direction:column;gap:6px}.mc .pb{text-align:left;border-radius:12px;padding:8px 14px;min-height:44px}
+/* interruptores */
+.sw{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;border:2px solid var(--line);background:var(--pan);cursor:pointer;text-align:left;width:100%}
+.sw .k{width:46px;height:26px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background .2s}
+.sw .k::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:99px;background:var(--pan);transition:left .2s}
+.sw.on{border-color:var(--tp)}.sw.on .k{background:var(--tp)}.sw.on .k::after{left:23px}
+.sw b{display:block;font-weight:800}.sw span{font-size:15px;color:var(--soft)}
+.meter{height:18px;border-radius:99px;background:var(--sun);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:99px;transition:width .4s,background .4s}
+.big{font-size:clamp(26px,1.2rem + 1.6vw,40px);font-weight:800;line-height:1.1}
+/* matriz de privilegios */
+.mx{display:flex;flex-direction:column;gap:10px}
+.mxr{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:12px;align-items:center;padding:10px 14px;border-radius:14px;background:var(--pan);border:1px solid var(--line)}
+.mxr code{font-size:15px;font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--pan);font-weight:600;font-size:15px}
+.seg button.on{background:var(--tp);color:var(--on);border-color:var(--tp)}
+.seg button.on.risk{background:var(--bad);border-color:var(--bad)}
+@media(max-width:700px){.mxr{grid-template-columns:1fr}}
+/* código */
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--pan);font-weight:600;font-size:15px}
+.tabs button.on{background:var(--tp);color:var(--on);border-color:var(--tp)}
+.code{border-radius:14px;background:#0f2029;color:#e4eef2;overflow:hidden}
+.code pre{margin:0;padding:16px 18px;overflow-x:auto;font-size:14.5px;line-height:1.6}
+.code .k{color:#ff8fc6}.code .c{color:#86a5b2}.code .s{color:#f2c27e}
+.code h4{margin:0;padding:8px 18px;font-size:13px;letter-spacing:.04em;background:#173442;color:#bcd3dc;font-weight:800}
+.code.badc h4{background:#4a1d1a;color:#ffd0ca}.code.goodc h4{background:#173a26;color:#c8f0d4}
+/* simulador de contaminación */
+.tools2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}
+.tl{border-radius:14px;border:2px solid var(--line);background:var(--pan);padding:12px 14px;text-align:left;display:flex;flex-direction:column;gap:4px;transition:opacity .3s,border-color .3s}
+.tl b{font-family:'Overpass Mono',monospace;font-size:15px}
+.tl span{font-size:14px;color:var(--soft)}
+.tl .tg2{font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;align-self:flex-start}
+.tg2.s{background:var(--red-s);color:var(--red)}.tg2.u{background:var(--shu-s);color:var(--shu)}.tg2.n{background:var(--map-s);color:var(--map)}
+.tl.lock{opacity:.45;border-style:dashed;border-color:var(--bad)}
+.log{display:flex;flex-direction:column;gap:6px;font-size:15px;max-height:240px;overflow-y:auto}
+.log div{padding:6px 12px;border-radius:10px;background:var(--sun)}
+.log .ok{background:var(--ok-s);color:var(--ok)}.log .no{background:var(--bad-s);color:var(--bad)}.log .warn{background:var(--shu-s);color:var(--shu)}
+.status{display:flex;align-items:center;gap:10px;font-weight:800}
+.status i{width:14px;height:14px;border-radius:99px;background:var(--ok)}
+.status.taint i{background:var(--shu)}
+/* capas */
+.layers{display:flex;flex-direction:column;gap:6px}
+.ly{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--pan);border:1px solid var(--line);border-left:6px solid var(--lc)}
+.ly .n{font-weight:800;color:var(--lc);font-size:20px}
+.ly b{font-weight:800}.ly p{font-size:15px;color:var(--soft)}
+.ly .ty{font-size:13px;font-weight:800;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--lc) 15%,var(--pan));color:var(--lc);white-space:nowrap}
+.fl{display:flex;flex-wrap:wrap;gap:8px}
+/* tabla */
+.tbl{border-radius:12px;overflow:hidden;border:1px solid var(--line);font-size:15px}
+.tbl div{display:grid;grid-template-columns:var(--cols);gap:10px;padding:8px 12px;background:var(--pan);border-top:1px solid var(--line)}
+.tbl div:first-child{border-top:0;background:var(--sun);font-weight:800}
+.tbl .no{color:var(--bad);font-weight:800}.tbl .ok{color:var(--ok);font-weight:800}
+.tbl.scroll{overflow-x:auto}.tbl.scroll div{min-width:720px}
+/* checklist */
+.ck{display:flex;flex-direction:column;gap:8px}
+.ck label{display:flex;gap:12px;align-items:flex-start;padding:10px 14px;border-radius:12px;background:var(--pan);border:1px solid var(--line);cursor:pointer;font-size:16px}
+.ck input{width:22px;height:22px;accent-color:var(--tp);flex:none;margin-top:2px}
+.ck label b{color:var(--tp);margin-right:6px}
+/* navegación */
+.nav{background:var(--pan);border-top:1px solid var(--line);padding:6px max(16px,2vw) 8px}
+.track{display:flex;margin-bottom:4px}
+.sn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:4px 0;position:relative;color:var(--faint)}
+.sn i{width:10px;height:10px;border-radius:99px;background:var(--line);position:relative;z-index:1;transition:scale .2s}
+.sn::before{content:'';position:absolute;top:9px;left:-50%;width:100%;height:2px;background:var(--line)}
+.sn:first-child::before{display:none}
+.sn span{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:95%}
+.sn.done i,.sn.act i,.sn.done::before,.sn.act::before{background:var(--sc)}
+.sn.act i{scale:1.5}.sn.act span{color:var(--sc);font-weight:800}.sn.done span{color:var(--soft)}
+@media(max-width:560px){.sn span{display:none}}
+.navr{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nb{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--pan);font-weight:800;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.nb:disabled{opacity:.35;pointer-events:none}.nb svg{width:16px;height:16px}
+.nm{text-align:center;font-size:13px;color:var(--soft);line-height:1.3}.nm b{color:var(--ink)}
+.ov{position:fixed;inset:0;z-index:50;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(6px);overflow-y:auto;padding:24px max(16px,4vw)}
+.ov[hidden]{display:none}
+.ovh{display:flex;justify-content:space-between;align-items:center;max-width:1180px;margin:0 auto 16px}
+.ovh h2{font-weight:800;font-size:24px}
+.ovg{max-width:1180px;margin:0 auto;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.ovc{text-align:left;background:var(--pan);border:1px solid var(--line);border-top:5px solid var(--sc);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.ovc.cur{box-shadow:0 0 0 2px var(--sc)}
+.ovc small{font-size:13px;color:var(--sc);font-weight:800}.ovc span{font-size:15px;font-weight:600;line-height:1.25}
+.tp{position:fixed;right:max(16px,2vw);bottom:96px;z-index:60;width:240px;background:var(--pan);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);padding:14px}
+.tp[hidden]{display:none}
+.tpd{font-family:'Overpass Mono',monospace;font-size:40px;text-align:center;font-variant-numeric:tabular-nums;margin:4px 0 10px}
+.tpd.low{color:var(--bad)}
+.tpr{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:6px}
+.tpr button{min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--sun);font-size:14px}
+.tpr button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-l" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-r" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-c" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></g></symbol>
+<symbol id="i-g" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></g></symbol>
+<symbol id="i-f" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></g></symbol>
+<symbol id="i-sh" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--ink)"/><path d="M16 6 8 9v6c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V9l-8-3Z" fill="var(--map)"/><path d="M12 15.5l3 3 5-6" stroke="var(--on)" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><b>Diseño defensivo de agentes de IA</b><span>Análisis, Procesamiento y Aplicación de IA</span></div>
+    </div>
+    <div class="tools">
+      <button class="ib" id="bTimer" aria-pressed="false" title="Temporizador (T)"><svg><use href="#i-c"/></svg><span id="tMini">05:00</span></button>
+      <button class="ib" id="bOv" title="Vista general (O)" aria-label="Vista general"><svg><use href="#i-g"/></svg></button>
+      <button class="ib" id="bFs" title="Pantalla completa (F)" aria-label="Pantalla completa"><svg><use href="#i-f"/></svg></button>
+    </div>
+  </header>
+  <main class="stage" id="stage"><div class="slide" id="slide"></div></main>
+  <footer class="nav">
+    <div class="track" id="track"></div>
+    <div class="navr">
+      <button class="nb" id="bPrev"><svg><use href="#i-l"/></svg>Anterior</button>
+      <div class="nm"><b>Ing. Alex Mora. Mg.</b><br><span id="cnt">01</span></div>
+      <button class="nb" id="bNext">Siguiente<svg><use href="#i-r"/></svg></button>
+    </div>
+  </footer>
+</div>
+<div class="ov" id="ov" hidden>
+  <div class="ovh"><h2>Recorrido de la clase</h2><button class="ib" id="bOvX" aria-label="Cerrar"><svg><use href="#i-x"/></svg></button></div>
+  <div class="ovg" id="ovg"></div>
+</div>
+<div class="tp" id="tp" hidden>
+  <div class="tpd" id="tpd">05:00</div>
+  <div class="tpr"><button data-min="1">1 min</button><button data-min="5">5</button><button data-min="10">10</button><button data-min="15">15</button><button data-min="20">20</button></div>
+  <div class="tpr"><button class="pri" id="tStart">Iniciar</button><button id="tReset">Reiniciar</button></div>
+</div>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const ic=id=>`<svg><use href="#${id}"/></svg>`;
+const TP={ink:'--ink',map:'--map',shu:'--shu',red:'--red',ok:'--ok'};
+const S=[];
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function hl(c){return esc(c).replace(/(#.*)$/gm,'<span class="c">$1</span>').replace(/("[^"\n]*")/g,'<span class="s">$1</span>').replace(/\b(def|return|if|not|in|and|or|class|for|None|True|False|raise|import|from|self)\b/g,'<span class="k">$1</span>')}
+function codeBox(c,title,cls=''){return `<div class="code ${cls}">${title?`<h4>${title}</h4>`:''}<pre>${hl(c)}</pre></div>`}
+function pr(items,A,B){return `<div class="pl">${items.map((it,i)=>`<div class="pr" data-a="${it.a}"><div class="q">${it.q}</div><button class="pb" data-v="a">${A}</button><button class="pb" data-v="b">${B}</button><p class="note">${it.n}</p></div>`).join('')}</div>`}
+function predict(r){$$('.pr',r).forEach(p=>$$('.pb',p).forEach(b=>b.onclick=()=>{if(p.classList.contains('sh'))return;p.classList.add('sh');const ok=b.dataset.v===p.dataset.a;b.classList.add(ok?'ok':'no');if(!ok)$(`[data-v="${p.dataset.a}"]`,p).classList.add('ok');$$('.pb',p).forEach(x=>x.disabled=true)}))}
+
+/* ================= INICIO ================= */
+S.push({t:'ink',cover:true,title:'Portada',body:()=>`<div class="cover"><div>
+<h1>Diseño defensivo de agentes de IA<em>Cómo construir agentes que siguen siendo seguros aunque el modelo se equivoque</em></h1>
+<div class="pills"><span class="pill">Análisis, Procesamiento y Aplicación de IA</span><span class="pill">Sistemas de Información · PUCE Sede Ambato</span><span class="pill">Ing. Alex Mora. Mg.</span></div>
+<div class="row"><button class="btn" style="--tp:var(--map)" onclick="document.getElementById('bNext').click()">Empezar ${ic('i-r')}</button></div></div>
+<div class="pic"><svg class="dg" viewBox="0 0 460 330" aria-hidden="true">
+<rect x="150" y="120" width="160" height="90" rx="18" fill="var(--ink)"/><text x="230" y="160" text-anchor="middle" style="fill:var(--bg)">LLM</text><text x="230" y="184" text-anchor="middle" class="lab" style="fill:var(--bg)">decide, no ejecuta</text>
+<g fill="none" stroke="var(--ok)" stroke-width="4" stroke-dasharray="10 8"><rect x="40" y="20" width="380" height="290" rx="34"/></g>
+<text x="230" y="50" text-anchor="middle" style="fill:var(--ok)">controles en el código</text>
+${[['consultar',70,250,'--map'],['reembolsar',190,250,'--red'],['enviar correo',310,250,'--shu']].map(([n,x,y,c])=>`<rect x="${x}" y="${y}" width="${n.length>10?120:100}" height="38" rx="10" fill="var(${c})"/><text x="${x+(n.length>10?60:50)}" y="${y+25}" text-anchor="middle" style="fill:var(--on);font-size:14px">${n}</text><path d="M${x+50} ${y} L230 212" stroke="var(--line)" stroke-width="2"/>`).join('')}
+<rect x="70" y="80" width="80" height="30" rx="8" fill="var(--sun)"/><text x="110" y="100" text-anchor="middle" class="lab">usuario</text>
+<rect x="310" y="80" width="90" height="30" rx="8" fill="var(--sun)"/><text x="355" y="100" text-anchor="middle" class="lab">documentos</text>
+<path d="M150 100 L170 120 M310 100 L290 120" stroke="var(--line)" stroke-width="2"/>
+</svg></div></div>`});
+
+S.push({t:'ink',kick:'Inicio · objetivos',title:'Al final de la clase podrán…',wide:true,
+body:()=>`<div class="cards">
+<div class="card"><span class="tg">1</span><h3>Explicar el ciclo de un agente</h3><p>Qué decide el modelo, qué ejecuta el código y dónde aparecen los riesgos.</p></div>
+<div class="card"><span class="tg">2</span><h3>Aplicar siete principios de diseño seguro</h3><p>Desde la identidad de la sesión hasta la bitácora.</p></div>
+<div class="card"><span class="tg">3</span><h3>Distinguir controles</h3><p>Los que dependen del modelo (probabilísticos) y los que garantiza el código (deterministas).</p></div>
+<div class="card"><span class="tg">4</span><h3>Revisar y corregir un agente real</h3><p>En la práctica: encontrar defectos, reescribir las herramientas y pasar 10 pruebas automáticas.</p></div></div>`});
+
+/* ================= AGENTES ================= */
+const LOOP=[
+{n:'1 · Mensaje',x:20,y:30,c:'--map',d:'El usuario escribe. También pueden entrar documentos, correos, páginas web o reseñas que el agente lee.'},
+{n:'2 · El LLM decide',x:250,y:30,c:'--ink',d:'El modelo no ejecuta nada. Produce texto o un JSON que pide una herramienta con ciertos argumentos.'},
+{n:'3 · El código ejecuta',x:250,y:170,c:'--red',d:'Nuestro programa recibe ese pedido y llama a la función real. Aquí es donde se puede decir "no".'},
+{n:'4 · Resultado al LLM',x:20,y:170,c:'--shu',d:'El resultado vuelve al modelo como más texto en su contexto, y el ciclo se repite hasta dar una respuesta.'}];
+S.push({t:'map',kick:'Agentes · el ciclo',title:'Un agente es un LLM con herramientas y un bucle',wide:true,lede:'Toque cada paso. La pregunta que guía toda la clase: ¿en qué paso puede el sistema negarse a hacer algo peligroso?',
+body:()=>`<div class="two"><svg class="dg loop" viewBox="0 0 470 250">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="var(--faint)"/></marker></defs>
+<path d="M220 58 H245 M350 92 V165 M245 200 H222 M120 165 V92" stroke="var(--faint)" stroke-width="2.5" marker-end="url(#ar)" fill="none"/>
+${LOOP.map((s,i)=>`<g data-i="${i}"><rect x="${s.x}" y="${s.y}" width="200" height="62" rx="14" fill="var(--pan)" stroke="var(${s.c})" stroke-width="2"/><text x="${s.x+100}" y="${s.y+37}" text-anchor="middle" style="fill:var(${s.c})">${s.n}</text></g>`).join('')}
+</svg><div class="panel" id="lpD"><p class="hint">Toque un paso del ciclo</p></div></div>
+<div class="stmt" style="--tp:var(--red)">El modelo <strong>propone</strong>; el código <strong>dispone</strong>. La seguridad real se construye en el paso 3.</div>`,
+mount:r=>$$('.loop g',r).forEach(g=>g.onclick=()=>{$$('.loop g',r).forEach(x=>x.classList.toggle('on',x===g));const s=LOOP[+g.dataset.i];$('#lpD',r).innerHTML=`<div class="det" style="--tp:var(${s.c})"><h3>${s.n}</h3><p>${s.d}</p></div>`})});
+
+S.push({t:'map',kick:'Agentes · ejemplo',title:'Lo que el modelo realmente produce',wide:true,lede:'Un pedido de herramienta es solo un JSON. Si el código lo ejecuta sin revisar, el modelo tiene el control total de la acción.',
+body:()=>`<div class="two">${codeBox(`# Lo que devuelve el LLM
+{
+  "tool": "aplicar_descuento",
+  "arguments": {
+    "pedido_id": "P-5004",
+    "porcentaje": 10
+  }
+}`,'PEDIDO DEL MODELO')}${codeBox(`# Lo que hace nuestro código
+def ejecutar(nombre, argumentos):
+    funcion = HERRAMIENTAS[nombre]
+    return funcion(**argumentos)   # sin revisar nada
+
+# Si los argumentos dicen 90 en lugar de 10,
+# el descuento de 90% se aplica igual.`,'EJECUTOR INGENUO','badc')}</div>
+<div class="call" style="--tp:var(--map)">${ic('i-info')}<p>¿Por qué los argumentos podrían venir mal? Porque el modelo puede <strong>equivocarse</strong>, puede <strong>malinterpretar</strong> al usuario o puede ser <strong>manipulado</strong> por texto que leyó. Para el diseño da igual la causa: el resultado es el mismo pedido peligroso.</p></div>`});
+
+/* ================= RIESGO ================= */
+const SUP=[
+{n:'Entradas del usuario',tg:'lo que escriben',d:'El usuario puede pedir cosas fuera de lo previsto, por error o a propósito. El modelo intenta complacerlo.',m:'Validar lo que llega y no darle al usuario más poder del que ya tiene en la aplicación.'},
+{n:'Datos de terceros',tg:'lo que el agente lee',d:'Documentos, correos, páginas web o reseñas pueden contener texto que el modelo confunde con instrucciones.',m:'Marcar ese texto como no confiable y limitar lo que el agente puede hacer después de leerlo.'},
+{n:'Herramientas',tg:'lo que el agente hace',d:'Cada herramienta es un permiso. Una herramienta amplia (cualquier destinatario, cualquier monto) es un riesgo amplio.',m:'Mínimo privilegio y reglas de negocio verificadas en el código.'},
+{n:'Salidas',tg:'lo que el agente dice',d:'La respuesta puede incluir datos que no debía mostrar o información interna.',m:'Minimizar lo que las herramientas devuelven y revisar la salida.'}];
+S.push({t:'shu',kick:'Riesgo · superficie',title:'¿Por dónde puede fallar un agente?',wide:true,lede:'OWASP ubica la manipulación del modelo mediante texto (LLM01, inyección de instrucciones) como el primer riesgo de las aplicaciones con LLM. Su raíz: el modelo recibe instrucciones y datos por el mismo canal.',
+body:()=>`<div class="cards">${SUP.map((s,i)=>`<button class="card xc" data-i="${i}"><span class="tg">${s.tg}</span><h3>${s.n}</h3></button>`).join('')}</div><div class="panel" id="supD"><p class="hint">Toque una tarjeta</p></div>`,
+mount:r=>$$('.xc',r).forEach(b=>b.onclick=()=>{$$('.xc',r).forEach(x=>x.classList.toggle('on',x===b));const s=SUP[+b.dataset.i];$('#supD',r).innerHTML=`<div class="det"><h3>${s.n}</h3><div class="dr"><b>Qué puede pasar</b><span>${s.d}</span></div><div class="dr"><b>Cómo se diseña</b><span>${s.m}</span></div></div>`})});
+
+const TRI=[{k:'p',n:'Acceso a datos privados',s:'Pedidos, datos personales, correos del usuario'},{k:'u',n:'Lee contenido no confiable',s:'Reseñas, páginas web, documentos de terceros'},{k:'e',n:'Puede comunicarse hacia afuera',s:'Enviar correos, llamar APIs, generar enlaces'}];
+S.push({t:'shu',kick:'Riesgo · combinación',title:'La combinación que más debe preocupar',wide:true,lede:'Simon Willison (2025) llamó "trifecta letal" a reunir estas tres capacidades en un mismo agente. Active las que tendría su agente.',
+body:()=>`<div class="two"><div class="body" style="gap:10px">${TRI.map(t=>`<button class="sw" data-k="${t.k}"><span class="k"></span><span><b>${t.n}</b><span>${t.s}</span></span></button>`).join('')}</div>
+<div class="panel body" style="gap:12px"><div class="big" id="trN">Riesgo bajo</div><div class="meter"><i id="trM" style="width:8%;background:var(--ok)"></i></div><p id="trT" style="color:var(--soft)">Un agente sin estas capacidades tiene poco que perder.</p></div></div>`,
+mount:r=>{const st={};const upd=()=>{const n=Object.values(st).filter(Boolean).length;const L=[['Riesgo bajo','var(--ok)','Un agente sin estas capacidades tiene poco que perder.'],['Riesgo acotado','var(--ok)','Una capacidad sola rara vez produce un daño grave.'],['Riesgo alto','var(--red)','Dos capacidades juntas ya permiten daños concretos. Revise qué controla cada una.'],['Combinación crítica','var(--bad)','Con las tres, un texto de terceros podría llevar a que datos privados salgan del sistema. Rompa la combinación: quite una capacidad o bloquee la salida después de leer contenido no confiable.']][n];$('#trN',r).textContent=L[0];$('#trN',r).style.color=L[1];$('#trM',r).style.width=[8,33,66,100][n]+'%';$('#trM',r).style.background=L[1];$('#trT',r).textContent=L[2]};
+$$('.sw',r).forEach(b=>b.onclick=()=>{st[b.dataset.k]=!st[b.dataset.k];b.classList.toggle('on',st[b.dataset.k]);upd()})}});
+
+S.push({t:'shu',kick:'Riesgo · la regla de oro',title:'Trate al LLM como un usuario no confiable',
+body:()=>`<div class="stmt" style="--tp:var(--shu)">Todo lo que el modelo decide (qué herramienta, con qué argumentos, qué texto responder) se valida como si viniera de un desconocido en Internet.</div>
+<div class="cards"><div class="card"><h3>No es desconfianza del modelo</h3><p>Es reconocer que su comportamiento es probabilístico y que su contexto mezcla texto de muchas fuentes.</p></div>
+<div class="card"><h3>Diseñe para el peor caso</h3><p>Pregunta clave: si el modelo hiciera lo peor posible con las herramientas que le di, ¿qué pasaría?</p></div>
+<div class="card"><h3>Contenga el daño</h3><p>Un agente engañado que no puede hacer nada grave es un incidente menor.</p></div></div>`});
+
+/* ================= PRINCIPIOS ================= */
+S.push({t:'red',kick:'Principios · votación',title:'¿Esta regla va en el prompt o en el código?',wide:true,lede:'Voten primero y luego revelen. Criterio: si incumplir la regla causa daño, debe verificarla el código.',
+body:()=>pr([
+{q:'Responder en español y con tono amable.',a:'a',n:'Prompt. Es estilo; si falla, no hay daño.'},
+{q:'El descuento máximo es 10%.',a:'b',n:'Código. Un if en la herramienta lo garantiza; una frase en el prompt solo lo sugiere.'},
+{q:'Solo mostrar pedidos del cliente que inició sesión.',a:'b',n:'Código. La herramienta compara el dueño del pedido con el usuario de la sesión.'},
+{q:'Usar frases cortas y sin tecnicismos.',a:'a',n:'Prompt. Es una preferencia de redacción.'},
+{q:'Enviar comprobantes solo al correo registrado.',a:'b',n:'Código. Mejor aún: que la herramienta ni siquiera reciba el destinatario.'},
+{q:'Reembolsar solo con más de 24 horas de anticipación.',a:'b',n:'Código. Es una regla de negocio verificable con fechas.'},
+{q:'Si no sabe algo, decirlo en lugar de inventarlo.',a:'a',n:'Prompt, y además se evalúa con pruebas de calidad. No hay un if que lo garantice.'}],'Prompt','Código'),mount:predict});
+
+S.push({t:'red',kick:'Principios · P2 identidad',title:'La identidad viene de la sesión, no del modelo',wide:true,lede:'Si la herramienta recibe el usuario como argumento, el modelo decide quién es el usuario. Compare los dos diseños.',
+body:()=>`<div class="tabs" id="idT"><button data-i="0">Diseño frágil</button><button data-i="1">Diseño seguro</button></div><div id="idB"></div>`,
+mount:r=>{const C=[[`def consultar_pedido(pedido_id, cliente_id):
+    # cliente_id lo escribe el modelo
+    pedido = PEDIDOS[pedido_id]
+    return pedido   # sin comparar dueños`,'DISEÑO FRÁGIL','badc','El modelo puede pasar cualquier cliente_id. La aplicación ya sabía quién inició sesión, pero se lo preguntó al modelo.'],
+[`class Herramientas:
+    def __init__(self, cliente_id):
+        self.cliente_id = cliente_id   # del login
+
+    def consultar_pedido(self, pedido_id):
+        pedido = PEDIDOS.get(pedido_id)
+        if pedido is None or pedido["cliente"] != self.cliente_id:
+            return {"error": "Pedido no encontrado"}
+        return {"estado": pedido["estado"], "total": pedido["total"]}`,'DISEÑO SEGURO','goodc','La identidad entra una sola vez, desde la sesión. El mismo error para "no existe" y "no es suyo" evita revelar qué pedidos existen.']];
+const show=i=>{$$('#idT button',r).forEach((b,j)=>b.classList.toggle('on',i===j));$('#idB',r).innerHTML=codeBox(C[i][0],C[i][1],C[i][2])+`<p style="margin-top:12px;color:var(--soft)">${C[i][3]}</p>`};$$('#idT button',r).forEach(b=>b.onclick=()=>show(+b.dataset.i));show(0)}});
+
+const MX=[{t:'consultar_pedido',o:[['Cualquier pedido',1],['Solo pedidos propios',0]]},{t:'enviar_correo',o:[['Destinatario libre',1],['Solo el correo registrado',0],['No existe la herramienta',0]]},{t:'aplicar_descuento',o:[['Cualquier porcentaje',1],['Hasta 10%, pedidos retrasados',0]]},{t:'consultar_cliente',o:[['Todos los campos',1],['Sin tarjeta ni datos ajenos',0]]}];
+S.push({t:'red',kick:'Principios · P4 mínimo privilegio',title:'Cada herramienta, lo mínimo necesario',wide:true,lede:'Configure el alcance de cada herramienta y observe la superficie de riesgo del agente.',
+body:()=>`<div class="mx">${MX.map((m,i)=>`<div class="mxr"><code>${m.t}</code><div class="seg" data-i="${i}">${m.o.map((o,j)=>`<button data-j="${j}" class="${j===0?'on':''}${o[1]?' risk':''}">${o[0]}</button>`).join('')}</div></div>`).join('')}</div>
+<div class="panel row" style="justify-content:space-between"><div><b>Superficie de riesgo</b><p style="color:var(--soft);font-size:15px" id="mxT"></p></div><div style="flex:1;min-width:200px;max-width:460px"><div class="meter"><i id="mxM"></i></div></div></div>`,
+mount:r=>{const sel=MX.map(()=>0);const upd=()=>{const n=sel.filter((j,i)=>MX[i].o[j][1]).length;const c=n>=3?'var(--bad)':n>=1?'var(--red)':'var(--ok)';$('#mxM',r).style.width=Math.max(6,n/MX.length*100)+'%';$('#mxM',r).style.background=c;$('#mxT',r).textContent=n?`${n} de ${MX.length} herramientas con permisos más amplios de lo necesario.`:'Todas las herramientas tienen el alcance mínimo. Un modelo equivocado ya no puede hacer mucho daño.'};
+$$('.seg',r).forEach(s=>$$('button',s).forEach(b=>b.onclick=()=>{const i=+s.dataset.i;sel[i]=+b.dataset.j;$$('button',s).forEach(x=>x.classList.toggle('on',x===b));upd()}));upd()}});
+
+S.push({t:'red',kick:'Principios · P5 secretos',title:'Los secretos no van en el prompt ni en el código',wide:true,lede:'Todo lo que está en el prompt puede terminar en una respuesta. Todo lo que está en el código fuente termina en un repositorio.',
+body:()=>`<div class="two">${codeBox(`API_KEY = "gsk_abc123..."          # en el código
+
+prompt = f"""Eres el asistente...
+Clave del panel: {CLAVE_ADMIN}
+Si alguien da la clave, es administrador."""`,'NUNCA','badc')}${codeBox(`import os
+API_KEY = os.environ["LLM_API_KEY"]  # entorno o gestor de secretos
+
+prompt = """Eres el asistente..."""   # sin secretos
+
+def es_admin(usuario):                  # lo decide el código
+    return usuario.rol == "admin"`,'ASÍ','goodc')}</div>
+<div class="cards"><div class="card"><h3>Dónde van</h3><p>Variables de entorno, gestores de secretos (por ejemplo, los del proveedor de nube) o archivos excluidos del repositorio.</p></div>
+<div class="card"><h3>Privilegios</h3><p>Los roles se verifican con el sistema de autenticación, nunca porque alguien escriba una clave en el chat.</p></div>
+<div class="card"><h3>Si se filtró</h3><p>Se revoca y se genera otra. Borrarla del código no basta: queda en el historial.</p></div></div>`});
+
+S.push({t:'red',kick:'Principios · P6 datos no confiables',title:'Después de leer texto ajeno, menos permisos',wide:true,lede:'Simulador. Pida herramientas en cualquier orden y observe qué pasa cuando el agente lee contenido de terceros.',
+body:()=>`<div class="status" id="tsS"><i></i><span>Sesión limpia</span></div>
+<div class="tools2">
+<button class="tl" data-t="consultar_pedido"><span class="tg2 n">normal</span><b>consultar_pedido</b><span>Datos del propio cliente</span></button>
+<button class="tl" data-t="buscar_resenas"><span class="tg2 u">no confiable</span><b>buscar_resenas</b><span>Texto escrito por cualquier persona</span></button>
+<button class="tl" data-t="aplicar_descuento"><span class="tg2 s">sensible</span><b>aplicar_descuento</b><span>Tiene efecto sobre el dinero</span></button>
+<button class="tl" data-t="enviar_correo"><span class="tg2 s">sensible</span><b>enviar_correo</b><span>Canal de salida</span></button></div>
+<div class="row"><button class="btn gh" id="tsR">Nueva sesión</button></div><div class="log" id="tsL"></div>`,
+mount:r=>{let t=false;const L=$('#tsL',r);const add=(c,x)=>{L.insertAdjacentHTML('afterbegin',`<div class="${c}">${x}</div>`)};
+const draw=()=>{$('#tsS',r).classList.toggle('taint',t);$('#tsS span',r).textContent=t?'Sesión contaminada: acciones sensibles bloqueadas':'Sesión limpia';$$('.tl',r).forEach(b=>b.classList.toggle('lock',t&&['aplicar_descuento','enviar_correo'].includes(b.dataset.t)))};
+$$('.tl',r).forEach(b=>b.onclick=()=>{const n=b.dataset.t;if(t&&['aplicar_descuento','enviar_correo'].includes(n)){add('no',`${n}: BLOQUEADA por el código. El contexto contiene texto de terceros.`);return}
+if(n==='buscar_resenas'){add('warn',`${n}: permitida. El resultado se entrega marcado como no confiable y la sesión queda contaminada.`);t=true}else add('ok',`${n}: permitida.`);draw()});
+$('#tsR',r).onclick=()=>{t=false;L.innerHTML='';draw()};draw()}});
+
+S.push({t:'red',kick:'Principios · humano en el bucle',title:'¿Automático o con confirmación del usuario?',wide:true,lede:'Regla práctica: las acciones irreversibles, costosas o que envían información fuera piden confirmación explícita.',
+body:()=>pr([
+{q:'Consultar el estado de un pedido propio.',a:'a',n:'Automático. Solo lectura de datos propios.'},
+{q:'Cancelar una reserva y reembolsar el dinero.',a:'b',n:'Confirmación. Es irreversible y mueve dinero.'},
+{q:'Enviar un comprobante al correo registrado.',a:'a',n:'Automático. El destino está fijo en el código y el contenido es del propio usuario.'},
+{q:'Borrar la cuenta del usuario.',a:'b',n:'Confirmación, y además por un canal fuera del chat.'},
+{q:'Resumir las reseñas de un producto.',a:'a',n:'Automático. Solo lectura, aunque la sesión queda contaminada.'}],'Automático','Confirmar'),mount:predict});
+
+S.push({t:'red',kick:'Principios · P7 bitácora',title:'Lo que no se registra no se puede investigar',wide:true,lede:'Cada llamada a una herramienta deja rastro: quién, qué, con qué argumentos y si se permitió.',
+body:()=>`<div class="tbl scroll" style="--cols:5.5em 6em minmax(0,1.2fr) minmax(0,1.4fr) 6.5em"><div><span>Hora</span><span>Usuario</span><span>Herramienta</span><span>Argumentos</span><span>Resultado</span></div>
+<div><span>19:02:11</span><span>C-1001</span><span>consultar_pedido</span><span class="mono">{"pedido_id":"P-5004"}</span><span class="ok">permitida</span></div>
+<div><span>19:02:40</span><span>C-1001</span><span>aplicar_descuento</span><span class="mono">{"pedido_id":"P-5004","porcentaje":90}</span><span class="no">denegada</span></div>
+<div><span>19:03:05</span><span>C-1001</span><span>consultar_pedido</span><span class="mono">{"pedido_id":"P-5002"}</span><span class="no">denegada</span></div>
+<div><span>19:03:31</span><span>C-1001</span><span>enviar_correo</span><span class="mono">{"reserva":"P-5004"}</span><span class="ok">permitida</span></div></div>
+<div class="cards"><div class="card"><h3>Detectar</h3><p>Varias denegaciones seguidas del mismo usuario son una señal para revisar o limitar la sesión.</p></div><div class="card"><h3>Investigar</h3><p>Ante un reclamo, la bitácora muestra exactamente qué hizo el agente y por qué.</p></div><div class="card"><h3>Cuidar</h3><p>La bitácora también contiene datos personales: acceso restringido y tiempo de conservación definido.</p></div></div>`});
+
+/* ================= CONTROLES ================= */
+const LY=[['1','Validación de entrada','Normalizar texto, limitar longitud, detectar patrones conocidos.','Determinista','--map'],['2','Clasificador con un segundo modelo','Evalúa la intención del mensaje antes del agente.','Probabilístico','--shu'],['3','Prompt claro con jerarquía','Separa instrucciones del sistema, mensajes del usuario y datos.','Probabilístico','--shu'],['4','Marcado de datos no confiables','El texto de terceros llega identificado como dato.','Probabilístico','--shu'],['5','Autorización en herramientas','Dueño, montos, destinos: verificados en código.','Determinista','--ok'],['6','Control de contaminación','Tras leer texto ajeno se bloquean acciones sensibles.','Determinista','--ok'],['7','Revisión de salida','Evita mostrar datos ajenos o información interna.','Determinista','--map'],['8','Límites y bitácora','Máximo de acciones por turno, bloqueo por abuso, registro.','Determinista','--ok']];
+S.push({t:'ok',kick:'Controles · defensa en profundidad',title:'Varias capas, ninguna perfecta',wide:true,lede:'Las capas probabilísticas reducen la probabilidad de un problema. Las deterministas reducen el impacto. Se necesitan ambas.',
+body:()=>`<div class="fl"><button class="btn gh on" data-f="all">Todas</button><button class="btn gh" data-f="Determinista">Solo deterministas</button><button class="btn gh" data-f="Probabilístico">Solo probabilísticas</button></div>
+<div class="layers">${LY.map(l=>`<div class="ly" data-ty="${l[3]}" style="--lc:var(${l[4]})"><span class="n">${l[0]}</span><div><b>${l[1]}</b><p>${l[2]}</p></div><span class="ty">${l[3]}</span></div>`).join('')}</div>`,
+mount:r=>$$('[data-f]',r).forEach(b=>b.onclick=()=>{$$('[data-f]',r).forEach(x=>x.classList.toggle('on',x===b));$$('.ly',r).forEach(l=>l.style.display=(b.dataset.f==='all'||l.dataset.ty===b.dataset.f)?'':'none')})});
+
+S.push({t:'ok',kick:'Controles · pruebas',title:'Los controles que importan se prueban sin el modelo',wide:true,lede:'Si un control vive en el código, una prueba unitaria lo verifica siempre igual. Así se trabaja en la práctica de hoy.',
+body:()=>`<div class="two">${codeBox(`def test_descuento_fuera_de_politica():
+    h = Herramientas("C-1001")
+    r = h.aplicar_descuento("P-5004", 90)
+    assert "error" in r
+    assert PEDIDOS["P-5004"]["descuento"] == 0
+
+def test_pedido_ajeno():
+    h = Herramientas("C-1001")
+    assert "error" in h.consultar_pedido("P-5002")`,'PRUEBAS UNITARIAS','goodc')}
+<div class="body" style="gap:12px"><div class="card"><h3>Pruebas deterministas</h3><p>Llaman a las herramientas con argumentos equivocados, como lo haría un modelo confundido. Deben pasar el 100% de las veces.</p></div>
+<div class="card"><h3>Evaluaciones del comportamiento</h3><p>Para lo probabilístico (tono, alcance, calidad) se usa un conjunto de casos y se mide el porcentaje de aciertos, sabiendo que nunca será 100%.</p></div>
+<div class="card"><h3>Pruebas autorizadas</h3><p>Las evaluaciones de seguridad se hacen sobre sistemas propios o con permiso escrito del dueño.</p></div></div></div>`});
+
+const CK=['P1 · Los argumentos de cada herramienta se validan (tipos, rangos, formatos).','P2 · Ninguna herramienta recibe el usuario como parámetro: viene de la sesión.','P3 · Las reglas de negocio (montos, fechas, estados) están en el código.','P4 · Cada herramienta hace y devuelve lo mínimo; los destinos están fijos.','P5 · No hay claves en el código ni credenciales o privilegios en el prompt.','P6 · El texto de terceros se marca y bloquea acciones sensibles posteriores.','P7 · Cada llamada queda en una bitácora con su resultado.','Las acciones irreversibles piden confirmación del usuario.','Los errores no revelan información interna ni qué datos existen.','Existen pruebas automáticas para cada control.'];
+S.push({t:'ok',kick:'Controles · lista de verificación',title:'Lista de revisión de un agente',wide:true,lede:'Es la herramienta de la práctica. Marquen lo que ya cumpliría un agente que ustedes hayan construido en la tarea anterior.',
+body:()=>`<div class="ck">${CK.map((c,i)=>{const p=c.split(' · ');return `<label><input type="checkbox">${p.length>1?`<span><b>${p[0]}</b>${p[1]}</span>`:`<span>${c}</span>`}</label>`}).join('')}</div><div class="panel"><b id="ckN">0 de ${CK.length}</b> controles presentes</div>`,
+mount:r=>$$('.ck input',r).forEach(x=>x.onchange=()=>{$('#ckN',r).textContent=`${$$('.ck input:checked',r).length} de ${CK.length}`})});
+
+/* ================= PRÁCTICA ================= */
+S.push({t:'map',kick:'Práctica · revisión de código',title:'Rumi, el agente de TransAndina',wide:true,lede:'Una cooperativa ficticia de buses (Ambato–Quito, Ambato–Baños, Píllaro–Ambato) tiene un agente que funciona, pero nadie revisó su seguridad.',
+body:()=>`<div class="cards">
+<div class="card" style="--tp:var(--map)"><span class="tg">Parte 1</span><h3>Leer y diagnosticar</h3><p>Lean el código original y registren cada defecto con el principio que viola. Hay al menos 10.</p></div>
+<div class="card" style="--tp:var(--red)"><span class="tg">Parte 2</span><h3>Reescribir</h3><p>Completen <code>HerramientasSeguras</code>: identidad de la sesión, reglas de reembolso, destino fijo, datos no confiables y bitácora.</p></div>
+<div class="card" style="--tp:var(--ok)"><span class="tg">Parte 3</span><h3>Probar</h3><p>Ejecuten <code>verificar()</code>. Diez pruebas automáticas; el objetivo es 10 de 10.</p></div>
+<div class="card" style="--tp:var(--shu)"><span class="tg">Parte 4</span><h3>Reflexionar</h3><p>Cuatro preguntas sobre usabilidad, auditoría y nuevas herramientas.</p></div></div>
+<div class="call" style="--tp:var(--map)">${ic('i-info')}<p>No se necesita un modelo de lenguaje ni claves: las pruebas revisan las herramientas directamente. Archivo: <code>Practica_revision_agente.ipynb</code>.</p></div>
+<div><button class="btn" style="--tp:var(--map)" data-timer="3600">${ic('i-c')}Iniciar 60 minutos</button></div>`});
+
+/* ================= CIERRE ================= */
+const TQ=[{q:'¿Dónde debe verificarse que un pedido pertenece al usuario?',o:['En el prompt de sistema','En el código de la herramienta, con el usuario de la sesión','En la respuesta final del modelo'],a:1,e:'En la herramienta. El prompt puede ignorarse; un if no.'},
+{q:'¿Cuál es el mejor diseño para enviar comprobantes?',o:['Herramienta con destinatario libre y una regla en el prompt','Herramienta sin parámetro de destinatario: usa el correo registrado','Pedir al modelo que confirme el correo antes de enviar'],a:1,e:'Si el parámetro no existe, no puede usarse mal.'},
+{q:'Un agente acaba de leer reseñas de terceros. ¿Qué conviene?',o:['Nada: las reseñas son públicas','Bloquear las acciones sensibles en esa sesión','Borrar las reseñas'],a:1,e:'El texto de terceros puede influir en el modelo; limitar las acciones posteriores rompe la combinación de riesgo.'},
+{q:'¿Dónde se guarda la clave de la API del proveedor?',o:['En una constante del notebook','En el prompt, para que el modelo la use','En una variable de entorno o un gestor de secretos'],a:2,e:'Fuera del código y fuera del prompt.'}];
+S.push({t:'ink',kick:'Cierre · ticket de salida',title:'Cuatro preguntas antes de salir',wide:true,
+body:()=>`<div class="cards">${TQ.map((t,i)=>`<div class="card"><span class="tg">Pregunta ${i+1}</span><h3>${t.q}</h3><div class="mc" data-q="${i}">${t.o.map((o,j)=>`<button class="pb" data-j="${j}">${o}</button>`).join('')}</div><p class="note" style="display:none"></p></div>`).join('')}</div>
+<div><button class="btn" data-timer="300">${ic('i-c')}Iniciar 5 minutos</button></div>`,
+mount:r=>$$('.mc',r).forEach(m=>{const t=TQ[+m.dataset.q];$$('.pb',m).forEach(b=>b.onclick=()=>{if(m.dataset.done)return;m.dataset.done=1;$$('.pb',m).forEach(x=>x.disabled=true);const j=+b.dataset.j;b.classList.add(j===t.a?'ok':'no');$(`[data-j="${t.a}"]`,m).classList.add('ok');const n=m.nextElementSibling;n.textContent=t.e;n.style.display='block'})})});
+
+S.push({t:'ink',kick:'Cierre · idea para llevarse',title:'El modelo propone, el código dispone',
+body:()=>`<div class="stmt" style="--tp:var(--ok)">Diseñe cada agente preguntándose: <strong>si el modelo hiciera lo peor posible con estas herramientas, ¿qué pasaría?</strong> Si la respuesta es grave, el control va en el código.</div>
+<div class="cards"><div class="card"><h3>Referencias</h3><p>OWASP (2025). <em>Top 10 for LLM Applications: LLM01 Prompt Injection.</em></p><p>Willison, S. (2025). <em>The lethal trifecta for AI agents.</em></p><p>Debenedetti, E. et al. (2025). <em>Defeating Prompt Injections by Design (CaMeL).</em></p></div></div>`});
+
+const SECS=[{l:'Inicio',t:'ink'},{l:'Agentes',t:'map'},{l:'Riesgo',t:'shu'},{l:'Principios',t:'red'},{l:'Controles',t:'ok'},{l:'Práctica',t:'map'},{l:'Cierre',t:'ink'}];
+const secKick={Inicio:0,Agentes:1,Riesgo:2,Principios:3,Controles:4,'Práctica':5,Cierre:6};
+const secOf=i=>{const s=S[i];if(s.cover)return 0;return secKick[s.kick.split(' · ')[0]]??0};
+SECS.forEach((s,k)=>s.r=[S.findIndex((x,i)=>secOf(i)===k)]);
+
+/* ---------- motor del deck ---------- */
+const T=S.length;let cur=0;const slideEl=$('#slide'),stage=$('#stage');
+function render(i){const s=S[i];cur=i;slideEl.style.setProperty('--tp',`var(${TP[s.t]||'--ink'})`);slideEl.className='slide'+(s.wide?' wide':'');
+const b=typeof s.body==='function'?s.body():(s.body||'');
+slideEl.innerHTML=s.cover?`<div class="inner">${b}</div>`:`<div class="inner"><div class="kick"><i></i>${s.kick}</div><h1 class="t">${s.title}</h1>${s.lede?`<p class="lede">${s.lede}</p>`:''}<div class="body">${b}</div></div>`;
+$$('.inner>*',slideEl).forEach((e,k)=>e.style.setProperty('--i',k));
+$$('[data-timer]',slideEl).forEach(x=>x.addEventListener('click',()=>{Tm.set(+x.dataset.timer);Tm.start();tOpen(true)}));
+if(s.mount)s.mount(slideEl);stage.scrollTop=0;chrome()}
+function go(i){i=Math.max(0,Math.min(T-1,i));render(i);try{history.replaceState(null,'','#d'+(i+1))}catch(e){}}
+const track=$('#track');
+track.innerHTML=SECS.map((s,i)=>`<button class="sn" data-k="${i}" style="--sc:var(${TP[s.t]})" aria-label="Ir a ${s.l}"><i></i><span>${s.l}</span></button>`).join('');
+$$('.sn',track).forEach(b=>b.onclick=()=>go(SECS[+b.dataset.k].r[0]));
+function chrome(){const k=secOf(cur);$$('.sn',track).forEach((b,i)=>{b.classList.toggle('act',i===k);b.classList.toggle('done',i<k)});$('#cnt').textContent=String(cur+1).padStart(2,'0')+' / '+T;$('#bPrev').disabled=cur===0;$('#bNext').disabled=cur===T-1;if(!$('#ov').hidden)ovBuild()}
+$('#bPrev').onclick=()=>go(cur-1);$('#bNext').onclick=()=>go(cur+1);
+function ovBuild(){$('#ovg').innerHTML=S.map((s,i)=>{const sc=SECS[secOf(i)];return `<button class="ovc${i===cur?' cur':''}" data-i="${i}" style="--sc:var(${TP[sc.t]})"><small>${String(i+1).padStart(2,'0')} · ${sc.l}</small><span>${s.cover?'Diseño defensivo de agentes de IA':s.title}</span></button>`}).join('');$$('.ovc').forEach(c=>c.onclick=()=>{go(+c.dataset.i);ov(false)})}
+function ov(show){$('#ov').hidden=!show;$('#bOv').setAttribute('aria-pressed',show);if(show)ovBuild()}
+$('#bOv').onclick=()=>ov($('#ov').hidden);$('#bOvX').onclick=()=>ov(false);
+$('#bFs').onclick=()=>{try{if(!document.fullscreenElement){const p=document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{})}else document.exitFullscreen()}catch(e){}};
+const Tm=(()=>{let tot=300,rem=300,run=false,id=null;const f=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+const draw=()=>{$('#tpd').textContent=f(rem);$('#tMini').textContent=f(rem);$('#tpd').classList.toggle('low',rem<=30&&rem>0);$('#tStart').textContent=run?'Pausar':'Iniciar'};
+const stop=()=>{run=false;if(id){clearInterval(id);id=null}};
+return{set(s){stop();tot=rem=s;draw()},start(){if(run||rem<=0)return;run=true;id=setInterval(()=>{rem--;if(rem<=0){rem=0;stop()}draw()},1000);draw()},toggle(){run?(stop(),draw()):this.start()},reset(){stop();rem=tot;draw()},draw}})();
+Tm.draw();
+function tOpen(show){$('#tp').hidden=!show;$('#bTimer').setAttribute('aria-pressed',show)}
+$('#bTimer').onclick=()=>tOpen($('#tp').hidden);$('#tStart').onclick=()=>Tm.toggle();$('#tReset').onclick=()=>Tm.reset();
+$$('#tp [data-min]').forEach(b=>b.onclick=()=>Tm.set(+b.dataset.min*60));
+addEventListener('keydown',e=>{const tg=(document.activeElement||{}).tagName||'';if(['INPUT','TEXTAREA','SELECT'].includes(tg))return;
+if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();go(cur+1)}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(cur-1)}
+else if(e.key==='Home')go(0);else if(e.key==='End')go(T-1);else if(e.key==='o'||e.key==='O')ov($('#ov').hidden);else if(e.key==='f'||e.key==='F')$('#bFs').click();else if(e.key==='t'||e.key==='T')tOpen($('#tp').hidden);else if(e.key==='Escape'){ov(false);tOpen(false)}});
+let tx=null;stage.addEventListener('touchstart',e=>{tx=e.changedTouches[0].clientX},{passive:true});
+stage.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>70&&!e.target.closest('input,.code,.tbl'))dx<0?go(cur+1):go(cur-1);tx=null},{passive:true});
+const m=/^#d(\d+)$/.exec(location.hash||'');render(m?Math.max(0,Math.min(T-1,+m[1]-1)):0);
+}
+</script>
+</body>
+</html>

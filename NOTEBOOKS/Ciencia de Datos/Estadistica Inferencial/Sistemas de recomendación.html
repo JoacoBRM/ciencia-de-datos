@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sistemas de recomendación</title>
+<meta name="claude:search" content="Clase universitaria interactiva en español, de dos horas y sin fórmulas, sobre sistemas de recomendación como apertura a la estadística inferencial. Son 21 diapositivas con votación inicial, tipos de recomendadores, datos de MovieLens 100K, ranking con rango de confianza, películas similares, sugerencias por usuario, ética y tres actividades con temporizador. Se navega con Anterior, Siguiente y una línea de progreso inferior. Diseño rojo de sala de cine.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#19090c);--ink:light-dark(#1d0a0e,#fbecee);--soft:light-dark(#6a4a50,#cfaab0);--red:light-dark(#b0132d,#7c0f21);--tint:light-dark(#fbe3e6,#2b1015);--cy:light-dark(#006d85,#7fe0f5);--hot:light-dark(#b0132d,#ff6d83);--line:light-dark(#dcbcc1,#5a2b34);--d:'Big Shoulders Display',Impact,sans-serif;--ease:cubic-bezier(.2,.8,.2,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+section,header{padding:clamp(36px,5vw,68px) max(5vw,16px)}section>*,header>*{max-width:1160px;margin-inline:auto}
+h1,h2{font-family:var(--d);line-height:1.05;margin-block:0 14px;text-wrap:balance}h1{font-size:clamp(36px,6vw,52px)}h2{font-size:clamp(32px,4.6vw,44px)}
+p{margin-block:0 14px}section p{max-width:68ch}section>p,header>p{max-width:1160px}section>p>span,header>p>span{display:block;max-width:66ch}
+button{font:600 16px/1.2 Figtree,system-ui,sans-serif;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
+:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
+.red{background:var(--red);color:#fff}.red :focus-visible{outline-color:#8be9ff}.tint{background:var(--tint)}.soft{color:var(--soft)}
+.tabs{position:relative;display:flex;flex-wrap:wrap;gap:4px;margin-block:18px}.tabs button{position:relative;z-index:1;padding:10px 16px;border-radius:22px;transition:color .3s}
+.pill{position:absolute;left:0;top:0;border-radius:22px;background:var(--ink);transition:transform .45s var(--ease),width .45s var(--ease),height .45s var(--ease)}
+.tabs [aria-pressed=true]{color:var(--bg)}.red .pill{background:#fff}.red .tabs [aria-pressed=true]{color:#8a0d22}
+.fade{position:relative}.ghost{position:absolute;inset:0;pointer-events:none}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(24px,4vw,56px);align-items:center}
+.big{font:800 clamp(40px,7vw,64px)/1 var(--d);display:block}
+.facts{display:flex;flex-wrap:wrap;gap:14px 28px;margin:0 0 16px}.facts div{display:flex;flex-direction:column}.facts dt{font-size:14px;opacity:.85}.facts dd{margin:0;font:800 30px/1.1 var(--d)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden}
+#deck{flex:1;position:relative;overflow:hidden}
+#deck>header,#deck>section{position:absolute;inset:0;overflow:hidden auto;visibility:hidden;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:safe center}
+#deck>.on{visibility:visible}#deck>*>*{width:100%}#deck #dock{width:calc(100% + 2*max(5vw,16px))}
+</style>
+<style>
+.act{padding:10px 20px;border-radius:22px;background:var(--ink);color:var(--bg)}.act.b{background:none;color:inherit;border:2px solid currentColor}.red .act:not(.b){background:#fff;color:#8a0d22}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.bars{display:flex;align-items:end;gap:6px;height:190px}.bars div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:end;text-align:center;font-size:14px;transform-origin:50% 100%;transition:transform .2s}.bars u{display:block;background:var(--hot);border-radius:4px 4px 0 0;transition:height .5s var(--ease)}.red .bars u{background:#fff}.bars b{margin-top:4px}
+@media(hover:hover){.bars.mag div:hover{transform:scale(1.18)}.plan button:hover,.forest div:hover{transform:scale(1.04)}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:20px 32px}.grid h3{font:800 28px/1.1 var(--d);margin:0 0 6px}.grid p{margin:0}
+ol,ul.l{margin:0;padding-left:1.3em}ol li,ul.l li{margin-bottom:8px;max-width:64ch}
+.f{font-size:clamp(20px,2.6vw,27px);font-weight:600;margin:0 0 16px;line-height:1.35}
+</style>
+<main id="deck">
+<style>
+.ab{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,6vw,90px);max-width:820px!important;margin:clamp(22px,4vw,44px) auto 26px!important}
+.ab button{border-radius:14px;color:#fff;padding:clamp(16px,3vw,30px);text-align:left;transition:transform .5s var(--ease),filter .5s,opacity .5s;min-height:clamp(190px,30vw,270px);display:flex;flex-direction:column;justify-content:space-between}
+.ab b{font:800 clamp(68px,13vw,128px)/.9 var(--d)}.ab span{font-size:clamp(16px,2vw,20px)}
+.ab.v button{filter:blur(4px);opacity:.6;transform:scale(.92)}.ab.v button[aria-pressed=true]{filter:none;opacity:1;transform:scale(1.07)}
+#abt{text-align:center;min-height:62px}#abt p{max-width:60ch;margin-inline:auto}
+</style>
+<header class="red" id="inicio">
+<h1>¿Qué película mostraría primero una plataforma?</h1>
+<p><span>Se vota en grupo. La respuesta se retoma al final de la clase.</span></p>
+<div class="ab" id="ab"><button id="ab-a" aria-pressed="false" style="background:#16213e"><span>Película A</span><b>5.0</b><span>promedio con 2 votos</span></button><button id="ab-b" aria-pressed="false" style="background:#40101a"><span>Película B</span><b>4.6</b><span>promedio con 800 votos</span></button></div>
+<div class="fade" id="abt"></div>
+</header>
+<style>
+.plan{display:flex;gap:4px;margin:8px 0 26px}.plan button{flex:var(--m);background:var(--c);color:#fff;border-radius:8px;padding:14px 10px;text-align:left;min-height:104px;transition:transform .2s;display:flex;flex-direction:column;justify-content:space-between}.plan b{font:800 26px/1 var(--d)}
+@media(max-width:700px){.plan{flex-direction:column}.plan button{min-height:48px;flex-direction:row;align-items:center;padding:8px 14px}}
+</style>
+<section id="agenda">
+<h2>Sistemas de recomendación, una puerta a la estadística inferencial</h2>
+<div class="plan" id="plan"></div>
+<div class="two"><div><h3>Al terminar, cada estudiante podrá</h3><ol><li>Explicar qué es un sistema de recomendación y qué problema resuelve.</li><li>Distinguir los principales tipos de recomendadores.</li><li>Reconocer por qué un promedio con pocos datos no es confiable.</li><li>Interpretar las sugerencias de un filtrado colaborativo.</li><li>Identificar qué preguntas permite responder la estadística inferencial.</li></ol></div>
+<div><p class="f">Una sola idea recorre la clase: menos datos, menos confianza.</p><p>Hoy se trabaja con ideas y ejemplos, sin fórmulas. La próxima clase se estudia cómo medir esa confianza con números.</p></div></div>
+</section>
+<section id="que-es">
+<h2>Recomendar es estimar qué le gustaría a alguien</h2>
+<p><span>El sistema elige entre muchas opciones que la persona todavía no ha probado. Para hacerlo observa lo que ella y otras personas ya hicieron.</span></p>
+<div class="tabs" id="plat"></div><div class="fade" id="plattext" style="min-height:190px"></div>
+<p class="f" style="margin-top:14px">Para el grupo: ¿qué les recomendó hoy alguna aplicación? ¿Por qué creen que les mostró eso?</p>
+</section>
+<style>
+.mx{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;aspect-ratio:1;max-width:min(400px,max(300px,46vh));width:100%;margin:auto;touch-action:pan-y}
+.mx div{display:grid;place-items:center;border-radius:6px;font-weight:700;border:1px solid var(--line);background:color-mix(in srgb,var(--red) calc(var(--a)*1%),var(--bg));will-change:transform}
+.mx .hi{color:#fff}.lab{text-align:center;font-size:14px;margin:10px auto 0}
+#ctext{min-height:760px}@media(min-width:800px){#ctext{min-height:450px}}
+</style>
+<style>
+.tabla{display:grid;grid-template-columns:52px minmax(0,1fr);gap:6px;max-width:460px;margin:auto;width:100%}.tabla .c{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;grid-column:2;font-size:13px;font-weight:600;text-align:center;line-height:1.15;align-items:end}.tabla .q{display:grid;grid-template-rows:repeat(5,1fr);align-items:center;font-weight:600;font-size:14px}
+.tabla .mx{max-width:none}.tabla .mx button{display:grid;place-items:center;border-radius:6px;border:2px dashed var(--hot);color:var(--hot);font:800 26px/1 var(--d);min-height:0;padding:0;background:var(--bg)}.tabla .mx .ya{background:var(--cy);border:0;color:var(--bg)}
+</style>
+<section id="tabla" class="tint">
+<h2>El problema es una tabla con casillas vacías</h2>
+<p><span>Cada fila es una persona y cada columna, una película. Al tocar un signo de interrogación, se ve cómo razonaría el sistema. Los datos son un ejemplo.</span></p>
+<div class="two"><div class="tabla"><div class="c"><span>Aventura 1</span><span>Aventura 2</span><span>Drama 1</span><span>Drama 2</span><span>Comedia</span></div><div class="q"><span>Ana</span><span>Luis</span><span>Eva</span><span>Juan</span><span>Sara</span></div><div class="mx" id="toy"></div></div><div class="fade" id="toyt" style="min-height:230px"></div></div>
+</section>
+<style>#dib{width:100%;height:auto;max-height:300px;display:block}#dib text{font:600 14px Figtree,sans-serif;fill:var(--ink)}#dib .l{stroke:var(--ink);stroke-width:3}#dib .n{stroke:var(--hot);stroke-width:4;stroke-dasharray:8 7}#dib .s{stroke:var(--cy);stroke-width:3;fill:none}#dib .t{fill:var(--cy)}#tipot{min-height:560px}@media(min-width:800px){#tipot{min-height:330px}}</style>
+<section id="tipos">
+<h2>Hay cinco maneras de decidir qué sugerir</h2>
+<p><span>Las líneas continuas son gustos conocidos. La línea roja discontinua es la sugerencia.</span></p>
+<div class="tabs" id="tipo"></div><div class="fade" id="tipot"></div>
+</section>
+<style>.caso{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #ffffff55}.caso p{margin:0;flex:1 1 300px;font-weight:600;font-size:18px}.caso div{display:flex;flex-wrap:wrap;gap:6px}.caso button{padding:8px 14px;border-radius:22px;border:2px solid #ffffffa0;transition:transform .3s,filter .4s,opacity .4s}.caso.r button{filter:blur(2px);opacity:.5}.caso.r .ok{filter:none;opacity:1;background:#fff;color:#8a0d22;transform:scale(1.08)}.caso.r .mal{filter:none;opacity:1;text-decoration:line-through}</style>
+<section id="reto" class="red">
+<h2>¿Qué tipo de recomendador habla?</h2>
+<p><span>Se responde en voz alta antes de tocar una opción.</span></p>
+<div id="casos"></div><p id="puntos" style="margin-top:14px;font-weight:700" aria-live="polite"></p>
+</section>
+<style>#matriz{display:block;width:100%;height:auto}#matriz circle{fill:var(--line)}#matriz .y{fill:#fff}.red #matriz circle:not(.y){fill:#ffffff2e}</style>
+<section id="datos" class="red">
+<h2>El 94 % de la tabla real está vacía</h2>
+<p><span>MovieLens 100K reúne calificaciones de 1 a 5. Es el conjunto que usa el notebook.</span></p>
+<div class="two"><div><svg id="matriz" viewBox="0 0 400 200" role="img" aria-label="Mil puntos, de los cuales 63 están llenos"></svg><p class="lab">De cada 1 000 combinaciones usuario y película, 63 tienen calificación. La posición de los puntos es ilustrativa.</p></div>
+<div><dl class="facts"><div><dt>Calificaciones</dt><dd>100 000</dd></div><div><dt>Usuarios</dt><dd>943</dd></div><div><dt>Películas</dt><dd>1 682</dd></div></dl>
+<div class="tabs" id="dist"></div><div class="fade" id="dtext" style="min-height:300px"></div></div></div>
+</section>
+<style>
+header{padding-bottom:20px}
+#dock{list-style:none;display:flex;justify-content:safe center;gap:12px;padding:84px 40px 10px;margin:0 calc(-1*max(5vw,16px));max-width:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#ffffff66 transparent}
+#dock li{flex:none;width:clamp(84px,7vw,94px)}#dock button{display:block;width:100%;padding:0;text-align:left;transform-origin:50% 100%;border-radius:6px;will-change:transform}
+#dock small{display:block;font-size:13px;line-height:1.25;font-weight:600;margin-top:8px;height:50px}
+.poster{container-type:inline-size;width:100%;aspect-ratio:2/3;border-radius:5%/3.4%;position:relative;overflow:hidden;color:#fff;transition:filter .6s}
+.poster b{position:absolute;left:8cqw;top:6cqw;font:800 40cqw/1 var(--d)}.poster i{position:absolute;right:8cqw;top:47cqw;font:600 14cqw/1 Figtree,sans-serif;font-style:normal}
+.poster span{position:absolute;bottom:0;width:18cqw;background:#fff}
+.weak .poster{filter:blur(3px) saturate(.5)}
+#note{min-height:58px}#note p{max-width:none}
+@media(max-width:600px){#note{min-height:128px}}
+</style>
+<section class="red" id="popularidad">
+<h2>El mejor promedio lo tiene una película con 2 votos</h2>
+<p><span>Recomendar por popularidad es mostrar lo mejor valorado. En cada afiche, el número es el promedio y las barras, cuántas personas dieron de 1 a 5. Al tocarlo se abre su ficha.</span></p>
+<div class="tabs" id="orden"></div>
+<ul id="dock"></ul>
+<div class="fade" id="note"></div>
+</section>
+<style>
+.scene{height:clamp(170px,30vw,250px);display:grid;place-items:center;overflow:hidden}
+#blurnum{font:800 clamp(130px,25vw,220px)/1 var(--d);color:var(--red);transition:filter .45s}
+:root[data-theme=dark] #blurnum{color:#ff6d83}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #blurnum{color:#ff6d83}}
+.axis{position:relative;height:64px;margin:8px 10px 0;border-bottom:2px solid var(--ink)}.axis i{position:absolute;top:66px;transform:translateX(-50%);font-style:normal;font-size:14px}
+.axis .ci{position:absolute;bottom:14px;height:22px;border-radius:11px;background:var(--cy);transition:left .45s var(--ease),right .45s var(--ease)}
+.axis .mu{position:absolute;bottom:4px;width:4px;height:42px;margin-left:-2px;background:var(--ink)}
+input[type=range]{width:100%;height:44px;accent-color:var(--cy);font-size:16px}
+label{font-weight:700}#ictext{min-height:210px}
+</style>
+<section id="intervalos">
+<h2>Con pocos votos, el promedio se ve borroso</h2>
+<p><span>¿Qué pasaría si Star Wars mantuviera su promedio de 4.36 pero lo hubieran calificado menos personas? La barra muestra entre qué valores podría estar el promedio real.</span></p>
+<div class="two"><div>
+<div class="scene"><div id="blurnum" aria-label="Promedio 4.36">4.36</div></div>
+<div class="axis" id="ax1"><div class="ci"></div><div class="mu" style="left:83.95%"></div></div>
+<div style="height:38px"></div>
+<label for="votos">Votos en la muestra: <output id="nout"></output></label>
+<input type="range" id="votos" min="0" max="6" value="1">
+</div><div class="fade" id="ictext"></div></div>
+</section>
+<style>.forest div{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:12px;align-items:center;padding:3px 0;font-weight:600;font-size:15px;line-height:1.2;transition:transform .2s;transform-origin:0 50%}.forest small{white-space:nowrap;font-weight:400;font-size:13px}.forest span{position:relative;height:24px;background:linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}.forest u{position:absolute;top:8px;height:8px;border-radius:4px;background:var(--cy)}.forest i{position:absolute;top:4px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--ink)}@media(max-width:600px){.forest div{grid-template-columns:minmax(0,8em) minmax(0,1fr);font-size:14px}}</style>
+<section id="lista" class="tint">
+<h2>Este ranking ya es un recomendador</h2>
+<p><span>El punto es el promedio y la barra, su rango de confianza. Se exigen 30 votos y se ordena por el extremo izquierdo, el valor más bajo que resulta creíble.</span></p>
+<div class="two"><div><div class="forest" id="forest"></div><div style="display:flex;justify-content:space-between;font-size:14px;margin-left:min(calc(14em + 12px),45%)"><span>4.2</span><span>4.4</span><span>4.6</span></div></div>
+<div><p><strong>A Close Shave</strong> tiene el promedio más alto, 4.49, pero solo 112 votos. Su barra es más larga y baja al cuarto lugar. Más votos, barra más corta.</p><p>Varias barras se superponen. ¿Significa que esas películas son igual de buenas? Responderlo con rigor es tema de la próxima clase.</p><p>Sugiere lo mismo a todos, pero sirve para usuarios nuevos, de quienes no se sabe nada.</p><p class="f">Para el grupo: ¿cuántos votos exigirían ustedes para confiar en un promedio?</p></div></div>
+</section>
+<section id="recomendador">
+<h2>Un 4 no significa lo mismo para todos</h2>
+<p><span>Hay personas exigentes y personas generosas. Por eso el sistema mira si la nota está por encima o por debajo de lo que cada una acostumbra. Estos son los dos extremos de MovieLens.</span></p>
+<label for="nota">Nota que ambos ponen a una película: <output id="notao"></output></label><input type="range" id="nota" min="1" max="5" value="4">
+<div class="two" style="margin-top:20px"><div><h3>Usuario 181, la persona más exigente</h3><p class="soft">Promedio 1.49 en 435 calificaciones</p><span class="big" id="sev"></span><p id="sevt"></p></div><div><h3>Usuario 849, la persona más generosa</h3><p class="soft">Promedio 4.87 en 23 calificaciones</p><span class="big" id="gen"></span><p id="gent"></p></div></div>
+<p style="margin-top:12px">El número grande es la diferencia entre la nota y el promedio de esa persona.</p>
+</section>
+<style>.sim div{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 3em;gap:4px 12px;align-items:center;padding:7px 0;transition:transform .2s;transform-origin:0 50%}.sim b{line-height:1.2}.sim small{display:block;font-weight:400;font-size:14px}.sim span{height:22px;background:#0001;border-radius:4px;overflow:hidden}.sim u{display:block;height:100%;background:var(--cy);border-radius:4px}.sim.poco u{background:var(--hot);filter:blur(3px)}.sim i{font:800 24px/1 var(--d);text-align:right}@media(hover:hover){.sim div:hover{transform:scale(1.03)}}@media(max-width:600px){.sim div{grid-template-columns:minmax(0,1fr) 3em}.sim b{grid-column:1/-1}}</style>
+<section id="similares" class="tint">
+<h2>Con tres personas, cualquier coincidencia parece un patrón</h2>
+<p><span>Dos películas se parecen si las mismas personas las calificaron de forma parecida. La similitud llega hasta 1. Estas son las más parecidas a Star Wars.</span></p>
+<div class="tabs" id="simi"></div><div class="fade" id="simit" style="min-height:360px"></div>
+</section>
+<style>.escala{position:relative;height:120px;margin:10px 14px 34px;border-bottom:3px solid var(--ink)}.escala i{position:absolute;top:124px;transform:translateX(-50%);font-style:normal;font-size:15px}#bola{position:absolute;bottom:14px;width:92px;height:92px;margin-left:-46px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:800 38px/1 var(--d);transition:left .7s var(--ease),transform .5s var(--ease)}</style>
+<section id="como">
+<h2>El sistema ajusta su estimación paso a paso</h2>
+<p><span>Ejemplo: ¿qué nota pondría una persona a una película que no ha visto?</span></p>
+<div class="escala" id="esc"><div id="bola" style="left:62.5%">3.5</div></div>
+<div class="tabs" id="paso"></div><div class="fade" id="pasot" style="min-height:130px"></div>
+</section>
+<style>.recs{list-style:none;margin:0;padding:0}.recs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:9px 0;border-bottom:1px solid var(--line);font-weight:700;line-height:1.3}.recs b{font:800 26px/1 var(--d)}.recs small{grid-column:1/-1;font-weight:400;font-size:14px;color:var(--soft)}</style>
+<section id="sugerencias">
+<h2>El mismo sistema sugiere listas distintas</h2>
+<p><span>Son resultados reales del notebook. El número es la nota que el sistema estima que cada persona pondría.</span></p>
+<div class="tabs" id="quien"></div><div class="fade" id="rtext" style="min-height:420px"></div>
+</section>
+<style>.sol{border-top:2px solid;padding-top:18px;margin-top:18px;transition:filter .6s}.sol.tapa{filter:blur(9px);user-select:none}.sol p:last-child{margin:0}</style>
+<section id="actividad1" class="red">
+<h2>Actividad 1: ¿acertó el sistema?</h2>
+<div class="two"><div><ol><li>En el notebook, cambiar el número de usuario por cualquiera entre 1 y 943 y obtener sus favoritas y sus recomendaciones.</li><li>Comparar con un compañero: ¿en qué caso les parece que el sistema acertó más y por qué?</li></ol></div>
+<div><div class="btns"><button class="act b" data-min="8">Iniciar 8 minutos</button><button class="act" data-sol="sol1">Ver un caso para discutir</button></div>
+<div class="sol tapa" id="sol1" aria-hidden="true"><p><strong>Usuario 100.</strong> Le gustan estrenos de 1997 como Titanic y As Good As It Gets, pero el sistema le sugiere clásicos de los años 40 y 50 con pocos votos.</p><p>El sistema no siempre acierta. Una nota estimada alta tampoco dice cuánto podría equivocarse.</p></div></div></div>
+</section>
+<section id="actividad2" class="red">
+<h2>Actividad 2: las películas parecidas a Toy Story</h2>
+<div class="two"><div><ol><li>Buscar las más parecidas a Toy Story exigiendo 3 personas en común.</li><li>Repetir la búsqueda exigiendo 50.</li><li>¿Qué cambia? ¿Cuál lista es más creíble?</li></ol></div>
+<div><div class="btns"><button class="act b" data-min="6">Iniciar 6 minutos</button><button class="act" data-sol="sol2">Ver solución</button></div>
+<div class="sol tapa" id="sol2" aria-hidden="true"><p><strong>Con 3:</strong> similitudes de 1.00 con películas sin relación aparente, como Phantoms y Amityville: A New Generation.</p><p><strong>Con 50:</strong> valores entre 0.30 y 0.39. Aparecen Beauty and the Beast y Winnie the Pooh, pero también Evil Dead II.</p><p>La segunda es más creíble porque se apoya en más personas. También muestra un límite: Toy Story no tiene vecinas tan claras como Star Wars.</p></div></div></div>
+</section>
+<style>
+.row{margin-bottom:16px}.row p{display:flex;justify-content:space-between;margin:0 0 4px;font-weight:700;max-width:none}.row div{height:34px;background:#ffffff2b;border-radius:4px;overflow:hidden}.row u{display:block;height:100%;background:#fff;transition:width .7s var(--ease)}.row:last-child u{background:#8be9ff}
+#ztext{min-height:80px}@media(max-width:600px){#ztext{min-height:130px}}
+</style>
+<section class="red" id="evaluacion">
+<h2>El recomendador gana, pero por muy poco</h2>
+<p><span>Se esconden 20 000 calificaciones, el sistema intenta adivinarlas y se mide cuánto se equivoca. El número es el error típico en puntos: mientras menor, mejor.</span></p>
+<div class="two"><div>
+<div class="tabs" id="zoom"></div>
+<div id="rmse"></div><div class="fade" id="ztext"></div>
+</div><div>
+<p>La mayor mejora viene de una idea simple: considerar si la persona es generosa o exigente y si la película suele gustar.</p><p>Añadir las películas similares reduce el error un poco más, pero no para todos: ayuda a cerca del 56 % de los usuarios.</p><p class="f">Si fueran gerentes, ¿pagarían un sistema más complejo por esa mejora?</p><p>Queda otra pregunta abierta: ¿la mejora es real o se debe a la suerte de cómo se separaron los datos?</p></div></div>
+</section>
+<section id="etica" class="tint">
+<h2>Un buen acierto también puede causar problemas</h2>
+<div class="tabs" id="etic"></div><div class="fade" id="etict" style="min-height:230px"></div>
+</section>
+<style>.puente{display:grid;gap:4px}.puente div{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:6px 28px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);transition:transform .2s;transform-origin:0 50%}.puente p{margin:0;font-size:18px}.puente b{font:800 28px/1.1 var(--d);color:var(--cy)}@media(hover:hover){.puente div:hover{transform:scale(1.03)}}@media(max-width:600px){.puente div{grid-template-columns:minmax(0,1fr)}}</style>
+<section id="viene">
+<h2>La clase dejó cinco preguntas sin responder</h2>
+<p><span>Cada una tiene una herramienta en la estadística inferencial, el tema de la próxima clase.</span></p>
+<div class="puente"><div><p>¿Cuánto confiar en un promedio con pocos votos?</p><b>Error estándar</b></div><div><p>¿Entre qué valores está el promedio real?</p><b>Intervalo de confianza</b></div><div><p>¿Una película es mejor que otra o es casualidad?</p><b>Prueba de hipótesis</b></div><div><p>¿Una similitud es un patrón o una coincidencia?</p><b>Significancia de la correlación</b></div><div><p>¿El recomendador mejora de verdad?</p><b>Prueba de hipótesis sobre los errores</b></div></div>
+</section>
+<section id="actividad3" class="red">
+<h2>Actividad 3: diseñar un recomendador en papel</h2>
+<div class="two"><div><p>En grupos, elegir un caso cercano: la biblioteca de la universidad, una tienda local o una aplicación de música.</p><ol><li>¿Qué datos usarían?</li><li>¿Qué tipo de recomendador elegirían y por qué?</li><li>¿Qué haría el sistema con un usuario nuevo?</li><li>¿Qué riesgo ético habría que cuidar?</li></ol></div>
+<div><div class="btns"><button class="act b" data-min="5">Iniciar 5 minutos</button><button class="act" data-sol="sol3">Ver criterios</button></div>
+<div class="sol tapa" id="sol3" aria-hidden="true"><ul class="l"><li>Los datos existen y se pueden obtener: préstamos, compras o reproducciones.</li><li>El tipo elegido es coherente con la cantidad de datos.</li><li>Hay una salida para el usuario nuevo, normalmente la popularidad.</li><li>Se nombra un riesgo concreto: privacidad, burbuja o popularidad.</li></ul></div><p style="margin-top:18px">Si falta tiempo, continúa como tarea.</p></div></div>
+</section>
+<style>.fuente{font-size:14px;margin-top:22px}.fin{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,5vw,60px);align-items:center}.fin>b{font:800 clamp(110px,20vw,210px)/.85 var(--d);color:var(--hot)}</style>
+<section id="cierre">
+<h2>Primero la película B</h2>
+<div class="fin"><b>4.6</b><div><p>Con 2 votos, el 5.0 aporta muy poca información. Con 800, el 4.6 es muy confiable.</p><p class="f" style="margin:0">La próxima clase se demostrará con números.</p></div></div>
+<div class="grid" style="margin-top:24px"><div><h3>Popularidad</h3><p>Lo mejor valorado por todos. Útil para usuarios nuevos.</p></div><div><h3>Filtrado colaborativo</h3><p>Aprende de lo que hacen las personas, sin conocer el contenido.</p></div><div><h3>Escala personal</h3><p>Cada persona califica distinto. Se corrige antes de comparar.</p></div><div><h3>Confianza</h3><p>Pocos datos producen resultados engañosos.</p></div></div>
+<p class="soft fuente">Ciencia de Datos, 21 de diciembre de 2026. Ing. Alex Mora. Mg. Datos: MovieLens 100K, GroupLens, Universidad de Minnesota. Harper, F. M. y Konstan, J. A. (2015). The MovieLens Datasets: History and Context. ACM Transactions on Interactive Intelligent Systems, 5(4), artículo 19.</p>
+</section>
+</main>
+<style>
+nav{background:var(--bg);border-top:1px solid var(--line);padding:6px max(16px,2vw) 8px}
+#track{position:relative;display:flex}
+#track button{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 0 2px;position:relative;font-size:14px;color:var(--soft);transition:color .3s}
+#track i{width:12px;height:12px;border-radius:50%;background:var(--line);z-index:1;transition:transform .4s var(--ease),background .4s}
+#track button:not(:first-child)::before{content:"";position:absolute;top:14px;left:-50%;width:100%;height:2px;background:var(--line);transition:background .4s}
+#track .done i,#track .done::before,#track [aria-current]::before{background:var(--cy)!important}
+#track .near i{transform:scale(1.25)}#track [aria-current]{color:var(--ink)}
+#mark{position:absolute;z-index:2;top:4px;left:0;width:22px;height:22px;border-radius:50%;background:var(--cy);box-shadow:0 0 0 4px var(--bg);transition:transform .5s var(--ease);pointer-events:none}
+.navr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
+.navr button{padding:8px 18px;border-radius:22px;border:2px solid var(--ink)}#bSig{background:var(--ink);color:var(--bg)}.navr button:disabled{opacity:.35;cursor:default}
+#donde{text-align:center;font-size:14px;line-height:1.35}#donde b{display:block}
+@media(max-width:600px){#track span{display:none}#track button{min-height:32px}.navr button{padding:8px 13px;font-size:15px}#donde{font-size:13px}}
+</style>
+<nav aria-label="Recorrido de la clase"><div id="track"></div><div class="navr"><button id="bAnt">Anterior</button><div id="donde"><b>Ing. Alex Mora. Mg.</b><span id="cuenta" aria-live="polite"></span></div><button id="bSig">Siguiente</button></div></nav>
+
+<style>
+dialog{border:0;padding:0;background:none;color:var(--ink);width:100%;height:100%;max-width:none;max-height:none;overflow:hidden}dialog::backdrop{background:none}
+#veil{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 62%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+#sheet{position:absolute;inset:0;overflow:auto;display:grid;place-items:center;padding:20px 16px}
+.card{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;max-width:820px;width:100%}
+#hero{width:min(180px,46vw,30vh);margin:auto;transform-origin:0 0}#hero .poster{box-shadow:0 14px 40px #0005}
+@media(min-width:640px){.card{grid-template-columns:270px minmax(0,1fr);gap:40px;align-items:center}#hero{width:270px}}
+#info h2{margin-bottom:12px}#info .fade{min-height:320px}.acts{display:flex;gap:8px;flex-wrap:wrap}.acts button{padding:10px 18px;border-radius:22px;border:2px solid var(--ink)}#cerrar{background:var(--ink);color:var(--bg)}
+</style>
+<dialog id="dlg" aria-label="Ficha de la película"><div id="veil"></div><div id="sheet"><div class="card"><div id="hero"></div><div id="info"><div class="fade" id="ficha"></div><div class="acts"><button id="cerrar">Cerrar</button><button id="ant">Anterior</button><button id="sig">Siguiente</button></div></div></div></div></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)'),E='cubic-bezier(.2,.8,.2,1)';
+const anim=(e,k,o)=>calm.matches?{finished:Promise.resolve(),cancel(){}}:e.animate(k,{easing:E,fill:'none',...o});
+// t, año, n, media, s, IC inferior, IC superior, conteos 1..5, color
+const F=[["Santa with Muscles",1996,2,5,0,5,5,[0,0,0,0,2],'#3d5a80'],["Pather Panchali",1955,8,4.625,.518,4.192,5.058,[0,0,0,3,5],'#6b4a8c'],["Maya Lin",1994,4,4.5,1,2.909,6.091,[0,0,1,0,3],'#4a5560'],["Schindler's List",1993,298,4.466,.829,4.372,4.561,[4,6,23,79,186],'#2b2326'],["Casablanca",1942,243,4.457,.728,4.365,4.549,[1,1,25,75,141],'#8a5a2b'],["The Shawshank Redemption",1994,283,4.445,.767,4.355,4.535,[2,5,21,92,163],'#1f5673'],["Star Wars",1977,583,4.358,.881,4.287,4.43,[9,16,57,176,325],'#16213e'],["The Silence of the Lambs",1991,390,4.29,.837,4.206,4.373,[6,10,30,163,181],'#5c3a21'],["The Godfather",1972,413,4.283,.935,4.193,4.374,[6,23,33,137,214],'#40101a'],["Toy Story",1995,452,3.878,.928,3.793,3.964,[8,27,96,202,119],'#00798c']];
+const f2=v=>v.toFixed(2).replace('-','−');
+const poster=f=>`<div class="poster" style="background:${f[8]}"><b>${f2(f[3])}</b><i>${f[2]} votos</i>${f[7].map((c,i)=>`<span style="left:${3+i*19}cqw;height:${Math.max(c/f[2]*78,1)}cqw;opacity:${.35+i*.16}"></span>`).join('')}</div>`;
+
+/* Crossfade + blur */
+function fade(el,html){
+  el.querySelectorAll('.ghost').forEach(g=>g.remove());
+  const old=el.firstElementChild,now=document.createElement('div');now.innerHTML=html;
+  el.prepend(now);if(!old)return;
+  old.className='ghost';old.setAttribute('aria-hidden','true');
+  anim(now,[{opacity:0,filter:'blur(8px)'},{opacity:1,filter:'blur(0)'}],{duration:420});
+  anim(old,[{opacity:1,filter:'blur(0)'},{opacity:0,filter:'blur(8px)'}],{duration:320,fill:'forwards'}).finished.then(()=>old.remove(),()=>old.remove());
+}
+/* Pestañas con marcador compartido */
+function tabs(id,names,cb){
+  const t=$(id);t.innerHTML='<div class="pill"></div>'+names.map((n,i)=>`<button id="${id}-${i}">${n}</button>`).join('');
+  const b=[...t.querySelectorAll('button')],p=t.firstChild;let cur=0;
+  const put=()=>{const x=b[cur];p.style.cssText=`transform:translate(${x.offsetLeft}px,${x.offsetTop}px);width:${x.offsetWidth}px;height:${x.offsetHeight}px`};
+  const go=i=>{cur=i;b.forEach((x,j)=>x.setAttribute('aria-pressed',j===i));put();cb(i)};
+  b.forEach((x,i)=>x.onclick=()=>i!==cur&&go(i));go(0);
+  const tabsRO=new ResizeObserver(put);tabsRO.observe(t);b.forEach(x=>tabsRO.observe(x));
+}
+
+/* Magnification de los afiches */
+const dock=$('dock');
+dock.innerHTML=F.map((f,i)=>`<li data-i="${i}"><button aria-label="Abrir ficha de ${f[0]}">${poster(f)}<small>${f[0]}</small></button></li>`).join('');
+const li=[...dock.children];let px=null,amt=0,want=0,run=0;
+const touch=matchMedia('(hover:none)');
+function lens(){
+  run=0;amt+=(want-amt)*.25;if(Math.abs(want-amt)<.01)amt=want;
+  const L=[...dock.children],W=L[0].offsetWidth,G=W+12;
+  const x=L.map(e=>e.offsetLeft-dock.offsetLeft+W/2);
+  const c=px??x[0]+(x.at(-1)-x[0])*dock.scrollLeft/Math.max(1,dock.scrollWidth-dock.clientWidth);
+  const s=x.map(v=>{const d=Math.abs(v-c)/(G*2.1);return d<1?.42*amt*Math.cos(d*Math.PI/2)**2:0});
+  let before=0,anchor=0;s.forEach((k,i)=>{anchor+=k*W*Math.min(1,Math.max(0,(c-x[i]+W/2)/W))});
+  L.forEach((e,i)=>{e.firstChild.style.transform=`translateX(${before+s[i]*W/2-anchor}px) scale(${1+s[i]})`;before+=s[i]*W});
+  if(amt!==want)kick();
+}
+const kick=()=>{if(!run)run=requestAnimationFrame(lens)};
+const at=e=>{px=e.clientX-dock.getBoundingClientRect().left+dock.scrollLeft;want=1;kick()};
+dock.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')at(e)});
+dock.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){want=0;kick()}});
+dock.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible')){const l=e.target.parentNode;px=l.offsetLeft-dock.offsetLeft+47;want=1;kick()}});
+dock.addEventListener('scroll',()=>{if(touch.matches){px=null;want=1;kick()}},{passive:true});
+if(touch.matches){want=amt=1;kick()}
+
+/* Reordenar: cada afiche conserva su identidad */
+let order=[];
+tabs('orden',['Por promedio','Con rango de confianza'],m=>{
+  const was=new Map(li.map(e=>[e,e.getBoundingClientRect().left+dock.scrollLeft]));
+  order=F.map((_,i)=>i).sort((a,b)=>m?((F[b][2]>=30)-(F[a][2]>=30))||F[b][5]-F[a][5]:F[b][3]-F[a][3]);
+  const first=dock.dataset.on;dock.dataset.on=1;
+  order.forEach(i=>{dock.append(li[i]);li[i].className=m&&F[i][2]<30?'weak':''});
+  dock.scrollLeft=0;
+  if(first)li.forEach(e=>{const d=was.get(e)-e.getBoundingClientRect().left;if(d)anim(e,[{transform:`translateX(${d}px)`},{transform:'none'}],{duration:650})});
+  kick();
+  fade($('note'),m?`<p><strong>Primero queda Schindler's List.</strong> Se ordena por el valor más bajo que resulta creíble y se exigen 30 votos. Las tres películas con menos votos pasan al final, borrosas: no se sabe si son peores, solo que faltan datos.</p>`:`<p><strong>Primero queda Santa with Muscles.</strong> Bastan dos personas entusiastas para superar a películas con cientos de votos. El cálculo es correcto; el problema es cuánto se puede confiar en él.</p>`);
+});
+
+/* Shared element: afiche a ficha */
+const dlg=$('dlg'),hero=$('hero');let cur=0,busy=false;
+const info=i=>{const f=F[i],few=f[2]<30;return `<h2>${f[0]} (${f[1]})</h2><dl class="facts"><div><dt>Promedio</dt><dd>${f2(f[3])}</dd></div><div><dt>Votos</dt><dd>${f[2]}</dd></div><div><dt>Rango de confianza</dt><dd>${!f[4]?'No se puede estimar':few?f2(f[5])+' a 5.00 (tope)':f2(f[5])+' a '+f2(f[6])}</dd></div></dl><p>${!f[4]?'Son solo dos votos y ambos son 5. Parece una nota perfecta, pero no es certeza: es falta de datos.':few?`Con ${f[2]} votos el rango es tan amplio que llega al máximo de la escala. No alcanza para saber qué tan buena es.`:`Con ${f[2]} votos el promedio real estaría a menos de ${f2((f[6]-f[5])/2+.005)} puntos de este valor. Es una estimación precisa.`}</p>`};
+const src=()=>li[cur].querySelector('.poster');
+const from=()=>{const a=src().getBoundingClientRect(),b=hero.getBoundingClientRect();return `translate(${a.left-b.left}px,${a.top-b.top}px) scale(${a.width/b.width})`};
+function open(i){
+  if(busy||dlg.open)return;cur=i;hero.innerHTML=poster(F[i]);$('ficha').innerHTML='';fade($('ficha'),info(i));
+  dlg.showModal();$('sheet').scrollTop=0;const k=from();src().style.visibility='hidden';
+  anim(hero,[{transform:k},{transform:'none'}],{duration:520});anim($('veil'),[{opacity:0},{opacity:1}],{duration:380});
+  anim($('info'),[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{duration:380,delay:140,fill:'backwards'});
+}
+async function shut(){
+  if(busy||!dlg.open)return;busy=true;
+  const k=from(),o={duration:380,fill:'forwards'},a=[anim(hero,[{transform:'none'},{transform:k}],o),anim($('veil'),[{opacity:1},{opacity:0}],o),anim($('info'),[{opacity:1},{opacity:0}],{...o,duration:180})];
+  await Promise.allSettled(a.map(x=>x.finished));src().style.visibility='';dlg.close();a.forEach(x=>x.cancel());busy=false;
+}
+function step(d){
+  if(busy)return;src().style.visibility='';cur=order[(order.indexOf(cur)+d+order.length)%order.length];
+  li[cur].scrollIntoView({block:'nearest',inline:'center'});src().style.visibility='hidden';
+  fade($('ficha'),info(cur));hero.innerHTML=poster(F[cur]);anim(hero,[{opacity:.2,filter:'blur(10px)'},{opacity:1,filter:'blur(0)'}],{duration:380});
+}
+dock.onclick=e=>{const l=e.target.closest('li');if(l)open(+l.dataset.i)};
+$('cerrar').onclick=shut;$('ant').onclick=()=>step(-1);$('sig').onclick=()=>step(1);
+$('sheet').onclick=e=>{if(e.target===$('sheet'))shut()};
+dlg.addEventListener('cancel',e=>{e.preventDefault();shut()});
+dlg.addEventListener('keydown',e=>{if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
+
+/* Intervalo de confianza */
+const N=[2,5,10,30,100,300,583],T=[12.706,2.776,2.262,2.045,1.984,1.968,1.964],ci=document.querySelector('#ax1 .ci');
+$('ax1').insertAdjacentHTML('beforeend',[1,2,3,4,5].map(v=>`<i style="left:${(v-1)*25}%">${v}</i>`).join(''));
+function votos(){
+  const i=+$('votos').value,ee=.881/Math.sqrt(N[i]),h=T[i]*ee,lo=4.358-h,hi=4.358+h;
+  $('nout').textContent=N[i];$('votos').setAttribute('aria-valuetext',N[i]+' votos');$('blurnum').style.filter=`blur(${(ee*26).toFixed(1)}px)`;
+  ci.style.left=Math.max(0,(lo-1)*25)+'%';ci.style.right=Math.max(0,(5-hi)*25)+'%';
+  const lt=Math.max(1,lo),ht=Math.min(5,hi);
+  fade($('ictext'),`<span class="big">${f2(lt)} a ${f2(ht)}</span><p class="soft">Rango donde podría estar el promedio real</p><p>${['Con 2 votos cualquier nota es posible. El promedio no informa nada.','Con 5 votos la película podría ser regular o excelente.','El rango baja, pero todavía abarca más de un punto.','Con 30 votos ya se distingue una película buena de una regular, pero no una buena de otra buena.','Con 100 votos el rango es pequeño y el promedio empieza a ser confiable.','Con 300 votos el promedio casi no se movería si votara más gente parecida.','Son los votos reales de Star Wars. El promedio se ve nítido porque lo respaldan 583 personas.'][i]}</p><p><strong>Menos datos, menos confianza.</strong> La próxima clase se verá cómo se calcula este rango.</p>`);
+}
+$('votos').oninput=votos;votos();
+
+const glass=e=>{
+  const g=e.target.closest?.('.mx');document.querySelectorAll('.mx').forEach(x=>{if(x!==g&&x.dataset.z){delete x.dataset.z;for(const d of x.children)d.style.cssText=d.style.cssText.replace(/(transform|z-index|transition)[^;]*;?/g,'')}});
+  if(!g)return;g.dataset.z=1;const b=g.getBoundingClientRect(),w=b.width/5;
+  [...g.children].forEach((d,i)=>{const dx=(i%5+.5)*w-(e.clientX-b.left),dy=((i/5|0)+.5)*w-(e.clientY-b.top),r=Math.min(1,Math.hypot(dx,dy)/(w*1.9)),k=.55*Math.cos(r*Math.PI/2)**2;d.style.transition='transform .12s';d.style.transform=`scale(${1+k})`;d.style.zIndex=Math.round(k*100)});
+};
+document.addEventListener('pointermove',glass);document.addEventListener('pointerdown',glass);
+
+
+/* ===== Clase completa ===== */
+const bars=(v,l,o='')=>`<div class="bars mag" ${o}>${v.map((c,i)=>`<div>${String(c).replace(/(\d)(?=(\d{3})+$)/g,'$1 ')}<u style="height:${c/Math.max(...v)*76}%"></u><b>${l[i]}</b></div>`).join('')}</div>`;
+const PL=[['Qué es',15,'#b0132d',0],['Tipos',20,'#8a3a12',4],['Datos',15,'#2b3a55',6],['Popularidad',20,'#006d85',7],['Personalizada',30,'#5a3a86',10],['Prueba',10,'#7c0f21',16],['Ética y más',10,'#3f4a52',17]];
+$('plan').innerHTML=PL.map((p,i)=>`<button id="plan-${i}" style="--m:${p[1]};--c:${p[2]}"><b>${p[0]}</b><span>${p[1]} min</span></button>`).join('');
+PL.forEach((p,i)=>$('plan-'+i).onclick=()=>ir(p[3]));
+{const on=new Set();let q=7;while(on.size<63){q=q*16807%2147483647;on.add(q%1000)}
+$('matriz').innerHTML=Array.from({length:1000},(_,i)=>`<circle cx="${i%40*10+5}" cy="${(i/40|0)*8+4}" r="${on.has(i)?3.6:2}"${on.has(i)?' class="y"':''}/>`).join('')}
+tabs('dist',['Notas','Votos por película'],i=>fade($('dtext'),i?bars([530,346,468,305,33],['1 a 9','10 a 29','30 a 99','100 a 299','300 o más'])+'<p style="margin-top:12px">Es una <strong>cola larga</strong>: el 52.1 % de las películas tiene menos de 30 votos y solo 33 llegan a 300.</p>':bars([6110,11370,27145,34174,21201],[1,2,3,4,5])+'<p style="margin-top:12px">La nota más frecuente es 4: la gente tiende a calificar lo que eligió ver y le gustó.</p>'));
+
+const FO=[["Schindler's List",298,4.466,4.372,4.561],["Casablanca",243,4.457,4.365,4.549],["The Shawshank Redemption",283,4.445,4.355,4.535],["A Close Shave",112,4.491,4.347,4.635],["The Wrong Trousers",118,4.466,4.316,4.616],["Rear Window",209,4.388,4.29,4.485],["Star Wars",583,4.358,4.287,4.43],["The Usual Suspects",267,4.386,4.286,4.485],["Wallace & Gromit",67,4.448,4.261,4.634],["12 Angry Men",125,4.344,4.217,4.471]];
+{const p=v=>(v-4.2)/.45*100;$('forest').innerHTML=FO.map(f=>`<div><b>${f[0].replace('&','&amp;')} <small>${f[1]} votos</small></b><span><u style="left:${p(f[3])}%;width:${p(f[4])-p(f[3])}%"></u><i style="left:${p(f[2])}%"></i></span></div>`).join('')}
+
+document.querySelectorAll('[data-sol]').forEach(b=>b.onclick=()=>{const e=$(b.dataset.sol),t=e.classList.toggle('tapa');e.setAttribute('aria-hidden',t);b.dataset.t??=b.textContent;b.textContent=t?b.dataset.t:'Ocultar'});
+document.querySelectorAll('[data-min]').forEach(b=>{let h=0;const txt=b.textContent;b.onclick=()=>{if(h){clearInterval(h);h=0;b.textContent=txt;return}const fin=Date.now()+b.dataset.min*6e4,p=()=>{const s=Math.max(0,Math.ceil((fin-Date.now())/1000));b.textContent=s?`${s/60|0}:${String(s%60).padStart(2,'0')} (detener)`:'Tiempo terminado';if(!s)clearInterval(h)};h=setInterval(p,500);p()}});
+
+const sg=v=>(v>=0?'+':'')+f2(v);
+const nota=()=>{const v=+$('nota').value,a=v-1.49,b=v-4.87,t=x=>x>.75?'Le gustó mucho más de lo habitual en esta persona.':x>0?'Está apenas por encima de su costumbre.':x>-.75?'Está algo por debajo de su costumbre.':'Para esta persona es una mala nota.';$('notao').textContent=v;$('sev').textContent=sg(a);$('gen').textContent=sg(b);$('sevt').textContent=t(a);$('gent').textContent=t(b)};$('nota').oninput=nota;nota();
+
+const W=[[1,208,3.69,['Dead Man Walking','The Usual Suspects','Il Postino','Clerks'],[['A Close Shave',4.94,'The Wrong Trousers'],['L.A. Confidential',4.82,'Star Wars'],['Rear Window',4.77,'Psycho'],['The Third Man',4.73,'Eat Drink Man Woman'],['Secrets & Lies',4.72,'The Remains of the Day']]],[7,335,3.91,['Get Shorty','Twelve Monkeys','Braveheart','Apollo 13'],[['The Godfather',5,'Apocalypse Now'],['The Shawshank Redemption',4.99,'The Usual Suspects'],['Citizen Kane',4.97,'A Streetcar Named Desire'],["Schindler's List",4.88,"One Flew Over the Cuckoo's Nest"],['The Killing Fields',4.86,'Around the World in 80 Days']]],[13,510,3.15,['Get Shorty','Taxi Driver','Hoop Dreams','Pulp Fiction'],[['Star Wars',4.67,'The Empire Strikes Back'],['The Wrong Trousers',4.52,'Mars Attacks!'],['Citizen Kane',4.49,'A Streetcar Named Desire'],['Casablanca',4.48,'The Maltese Falcon'],['The Third Man',4.47,'Eat Drink Man Woman']]],[100,43,3.12,['Titanic','As Good As It Gets','Apt Pupil','L.A. Confidential'],[['His Girl Friday',4.74,'Liar Liar'],['To Catch a Thief',4.7,'Liar Liar'],['Notorious',4.5,'Liar Liar'],['Wings of Desire',4.49,'Titanic'],['Gigi',4.47,'Apt Pupil']]]];
+tabs('quien',W.map(w=>'Usuario '+w[0]),i=>{const w=W[i],e=t=>t.replace('&','&amp;');fade($('rtext'),`<div class="two" style="align-items:start"><div><dl class="facts"><div><dt>Películas calificadas</dt><dd>${w[1]}</dd></div><div><dt>Su promedio</dt><dd>${f2(w[2])}</dd></div></dl><p><strong>Entre sus mejor calificadas:</strong> ${w[3].join(', ')}.</p><p>${w[0]===100?'¿Las sugerencias tienen relación con sus gustos? Con solo 43 películas calificadas, el sistema tiene poco de dónde aprender.</p><p>':''}Algunas películas muy bien votadas se repiten entre usuarios. El sistema personaliza, pero también se apoya en clásicos que gustan a casi todos.</p></div><ul class="recs">${w[4].map(x=>`<li>${e(x[0])}<b>${f2(x[1])}</b><small>La más similar entre las que ya vio: ${x[2]}</small></li>`).join('')}</ul></div>`)});
+
+/* ===== Clase de recomendación ===== */
+{const b=[$('ab-a'),$('ab-b')],t=['La nota es perfecta, pero la dieron solo dos personas. ¿Bastaría para recomendarla a miles?','La nota es más baja, pero la respaldan 800 personas. ¿Por qué eso genera más confianza?'];
+fade($('abt'),'<p>Al tocar una tarjeta se marca la elección del grupo.</p>');
+b.forEach((x,i)=>x.onclick=()=>{const on=x.getAttribute('aria-pressed')==='true';b.forEach((y,j)=>y.setAttribute('aria-pressed',!on&&i===j));$('ab').classList.toggle('v',!on);fade($('abt'),on?'<p>Al tocar una tarjeta se marca la elección del grupo.</p>':`<p class="f">${t[i]}</p>`)})}
+
+const PT=[['Netflix','Películas y series','Lo que se mira, se abandona o se califica'],['Spotify','Canciones y listas','Reproducciones, saltos y canciones guardadas'],['YouTube','Videos','Clics y tiempo de visualización'],['Amazon','Productos','Compras y productos vistos']];
+tabs('plat',PT.map(p=>p[0]),i=>fade($('plattext'),`<div class="two" style="align-items:start"><div><p class="soft" style="margin:0">Qué recomienda</p><span class="big">${PT[i][1]}</span></div><div><p class="soft" style="margin:0">Qué datos observa</p><p class="f">${PT[i][2]}</p></div></div>`));
+
+const TY=[[5,5,2,0,3],[4,5,1,2,0],[1,0,5,5,3],[0,4,2,1,4],[2,1,4,5,0]],TX={3:['Ana y Drama 2','2','Luis y Juan tienen gustos como los de Ana y le pusieron 2 y 1. Además, Ana puso 2 al otro drama.'],9:['Luis y Comedia','4','Ana y Juan, de gustos parecidos a los de Luis, le pusieron 3 y 4.'],11:['Eva y Aventura 2','1','Sara tiene gustos como los de Eva y le puso 1. A Eva tampoco le gustó la otra aventura.'],15:['Juan y Aventura 1','5','A Ana y a Luis, que coinciden con Juan, les gustó mucho: 5 y 4.'],24:['Sara y Comedia','3','Eva es la persona más parecida a Sara y le puso 3.']};
+$('toy').innerHTML=TY.flat().map((v,i)=>v?`<div class="${v>3?'hi':''}" style="--a:${v*18-14}">${v}</div>`:`<button id="toy-${i}" aria-label="Estimar ${TX[i][0]}">?</button>`).join('');
+fade($('toyt'),'<p class="f">¿Qué nota pondría cada persona a lo que no ha visto?</p><p>En este ejemplo faltan 5 de 25 casillas. En MovieLens falta el 94 %.</p>');
+Object.entries(TX).forEach(([i,x])=>$('toy-'+i).onclick=e=>{const b=e.currentTarget;b.textContent=x[1];b.classList.add('ya');anim(b,[{opacity:.2,filter:'blur(6px)'},{opacity:1,filter:'blur(0)'}],{duration:400});fade($('toyt'),`<p class="soft" style="margin:0">${x[0]}</p><span class="big">Cerca de ${x[1]}</span><p style="margin-top:10px">${x[2]}</p><p class="soft">Nadie dijo qué películas son aventuras o dramas: basta con observar las notas.</p>`)});
+
+const PE=y=>`<circle cx="60" cy="${y-9}" r="11" fill="var(--ink)"/><path d="M38 ${y+22}a22 20 0 0 1 44 0z" fill="var(--ink)"/>`,IT=(y,c,t)=>`<rect x="286" y="${y-20}" width="58" height="40" rx="7" fill="${c}"/><text x="315" y="${y+5}" text-anchor="middle" style="fill:#fff">${t}</text>`,LI=(a,b,k='l')=>`<line x1="90" y1="${a}" x2="280" y2="${b}" class="${k}"/>`;
+const Y=[45,120,195],CC=['#b0132d','#16213e','#5a3a86'];
+const dib=(p,i,l,x='')=>`<svg id="dib" viewBox="0 0 470 240" role="img" aria-label="Personas a la izquierda y productos a la derecha">${l.map(a=>LI(Y[a[0]],Y[a[1]],a[2]?'n':'l')).join('')}${p.map(k=>PE(Y[k])).join('')}${i.map(k=>IT(Y[k[0]],CC[k[1]],k[2])).join('')}${x}</svg>`;
+const arcoI=(a,b,t)=>`<path class="s" d="M348 ${Y[a]}C385 ${Y[a]} 385 ${Y[b]} 348 ${Y[b]}"/>${t.map((w,k)=>`<text class="t" x="382" y="${(Y[a]+Y[b])/2-2+k*17}">${w}</text>`).join('')}`,arcoP=(a,b)=>`<path class="s" d="M34 ${Y[a]}C4 ${Y[a]} 4 ${Y[b]} 34 ${Y[b]}"/>`;
+const TI2=[['Popularidad','Sugiere lo mejor valorado por todos.','«Top 10 en Ecuador»','Sirve para usuarios nuevos','Recomienda lo mismo a todos',dib([0,1,2],[[0,0,'A'],[1,1,'B'],[2,2,'C']],[[0,0],[1,0],[1,1],[2,0,1]])],['Contenido','Busca productos con características parecidas.','«Porque viste una película de acción»','No necesita a otros usuarios','Rara vez sorprende',dib([1],[[0,0,'Acción'],[2,0,'Acción']],[[1,0],[1,2,1]],arcoI(0,2,['mismo','género']))],['Por usuarios','Busca personas con gustos parecidos.','«A gente como tú le gustó...»','Descubre cosas inesperadas','Necesita muchos datos',dib([0,2],[[0,0,'A'],[1,1,'B'],[2,2,'C']],[[0,0],[0,1],[2,0],[2,1],[2,2],[0,2,1]],arcoP(0,2)+'<text class="t" x="100" y="232">gustos parecidos</text>')],['Por ítems','Busca productos que la misma gente valoró de forma parecida.','«Quienes compraron esto también compraron...»','Estable y fácil de explicar','Le cuesta con productos nuevos',dib([0,1,2],[[0,0,'A'],[2,1,'B']],[[0,0],[0,2],[1,0],[1,2],[2,0],[2,2,1]],arcoI(0,2,['misma','gente']))],['Híbrido','Combina los anteriores.','Netflix, Spotify y Amazon','Suele ser el más preciso','Es el más complejo',dib([0,2],[[0,0,'A'],[1,0,'B'],[2,2,'C']],[[0,0],[2,0],[2,1],[2,2],[0,1,1]],arcoP(0,2)+arcoI(0,1,['se','parecen']))]];
+tabs('tipo',TI2.map(t=>t[0]),i=>{const t=TI2[i];fade($('tipot'),`<div class="two"><div>${t[5]}</div><div><p class="f">${t[1]}</p><p><strong>Suena así:</strong> ${t[2]}</p><p><strong>A favor:</strong> ${t[3]}.</p><p><strong>En contra:</strong> ${t[4]}.</p>${i===0||i===3?'<p class="soft">Este tipo se construye en el notebook.</p>':''}</div></div>`)});
+
+const CA=[['«Lo más visto hoy en el país»',0],['«Otros libros de la misma autora»',1],['«Personas con gustos similares escuchan a este grupo»',2],['«Los clientes que llevaron esta laptop también llevaron este mouse»',3]],OP=['Popularidad','Contenido','Por usuarios','Por ítems'];let bien=0,hechos=0;
+$('casos').innerHTML=CA.map((c,i)=>`<div class="caso"><p>${c[0]}</p><div>${OP.map((o,j)=>`<button id="caso-${i}-${j}">${o}</button>`).join('')}</div></div>`).join('');
+CA.forEach((c,i)=>OP.forEach((o,j)=>$(`caso-${i}-${j}`).onclick=e=>{const f=e.currentTarget.closest('.caso');if(f.classList.contains('r'))return;f.classList.add('r');$(`caso-${i}-${c[1]}`).classList.add('ok');if(j!==c[1])e.currentTarget.classList.add('mal');else bien++;hechos++;$('puntos').textContent=`${bien} de ${hechos} respuestas correctas`}));
+
+const SI=[[['Man of the Year',7,1],['Stripes',4,1],['Jefferson in Paris',4,1],['The Last Time I Saw Paris',3,1],['Maya Lin',3,.998]],[['The Empire Strikes Back',345,.729],['Return of the Jedi',480,.661],['Raiders of the Lost Ark',380,.498],['The Ref',52,.337],['The Sting',204,.332]]];
+tabs('simi',['Al menos 3 personas','Al menos 50 personas'],i=>fade($('simit'),`<div class="two"><div class="sim ${i?'':'poco'}">${SI[i].map(x=>`<div><b>${x[0]}<small>${x[1]} personas en común</small></b><span><u style="width:${x[2]*100}%"></u></span><i>${x[2].toFixed(2)}</i></div>`).join('')}</div><div>${i?'<p class="f">El sistema encontró la saga sin saber nada de su contenido.</p><p>Encabezan la lista las otras dos películas de Star Wars. Después sigue Raiders of the Lost Ark, una aventura de la misma época.</p><p>Las similitudes son menores, pero se apoyan en muchas más personas.</p>':'<p class="f">Similitudes perfectas con películas sin relación aparente.</p><p>Provienen de 3 a 7 personas. Es el mismo problema del 5.0 con 2 votos: con tan pocos datos, una coincidencia parece un patrón.</p>'}</div></div>`));
+
+const PA=[['Promedio general',3.5,'Sin saber nada más, lo razonable es el promedio de todas las calificaciones.'],['Persona y película',3.6,'Esta persona suele ser generosa, así que la estimación sube. La película gusta un poco menos que otras, así que baja algo.'],['Películas similares',4.1,'La persona calificó películas parecidas mejor de lo esperado, y la estimación sube. Las similitudes que se apoyan en pocas personas pesan menos.']];
+$('esc').insertAdjacentHTML('beforeend',[1,2,3,4,5].map(v=>`<i style="left:${(v-1)*25}%">${v}</i>`).join(''));
+tabs('paso',PA.map(p=>p[0]),i=>{const p=PA[i],b=$('bola');b.style.left=(p[1]-1)*25+'%';b.style.transform=`scale(${1+i*.12})`;b.style.transformOrigin='50% 100%';b.textContent=p[1].toFixed(1);fade($('pasot'),`<p class="f">Estimación: ${p[1].toFixed(1)}</p><p>${p[2]}</p>`)});
+
+const ET=[['Usuario nuevo','No hay historial para personalizar. Tampoco se puede sugerir una película que nadie ha calificado. Se recurre a la popularidad.','¿Es justo pedir muchos datos al registrarse para recomendar mejor?'],['Burbuja','Si solo se sugiere lo parecido, la persona deja de descubrir cosas distintas.','¿Cuándo fue la última vez que una aplicación les mostró algo realmente diferente?'],['Popularidad','Lo famoso se recomienda más y se vuelve todavía más famoso.','¿Qué oportunidad tiene un artista local frente a uno mundial?'],['Selección','Las personas califican lo que eligieron ver, no una muestra al azar del catálogo.','¿Qué opinaría quien nunca quiso ver esa película?'],['Privacidad','El sistema aprende mucho de cada persona a partir de lo que mira o compra.','¿Qué podría deducir una plataforma de su historial?'],['Manipulación','Las calificaciones falsas pueden alterar las recomendaciones.','¿Cómo se podría detectar a alguien que compra reseñas?']];
+tabs('etic',ET.map(e=>e[0]),i=>fade($('etict'),`<p class="f">${ET[i][1]}</p><p><strong>Para debatir:</strong> ${ET[i][2]}</p>`));
+/* Recorrido: temas, progreso y navegación */
+const V=[['Qué es',0],['Tipos',4],['Datos',6],['Popularidad',7],['Personalizada',10],['Prueba',16],['Ética y más',17]];
+const sec=n=>V.findLastIndex(v=>v[1]<=n);
+const sl=[...document.querySelectorAll('#deck>header,#deck>section')],track=$('track');let pos=-1;
+track.innerHTML=V.map((v,i)=>`<button id="tema-${i}" aria-label="Sección ${i+1}: ${v[0]}"><i></i><span>${v[0]}</span></button>`).join('')+'<div id="mark"></div>';
+const dots=[...track.querySelectorAll('button')];
+const mark=()=>{const b=dots[sec(pos)];$('mark').style.transform=`translateX(${b.offsetLeft+b.offsetWidth/2-11}px)`};
+function ir(n){
+  if(n===pos||n<0||n>=sl.length)return;
+  const a=sl[pos],b=sl[n],d=n>pos?1:-1,first=pos<0;pos=n;
+  sl.forEach((x,i)=>{x.getAnimations().forEach(k=>k.cancel());x.classList.toggle('on',i===n);x.inert=i!==n});b.scrollTop=0;
+  if(!first){
+    anim(b,[{opacity:0,filter:'blur(14px)',transform:`translateX(${d*28}px)`},{opacity:1,filter:'blur(0)',transform:'none'}],{duration:480});
+    anim(a,[{visibility:'visible',opacity:1,filter:'blur(0)'},{visibility:'visible',opacity:0,filter:'blur(14px)'}],{duration:380});
+    try{history.replaceState(null,'','#'+sl[n].id)}catch(e){}
+  }
+  const q=sec(n);dots.forEach((x,i)=>{x.className=(i<q?'done ':'')+(Math.abs(i-q)===1?'near':'');i===q?x.setAttribute('aria-current','step'):x.removeAttribute('aria-current')});
+  $('cuenta').textContent=`${V[q][0]}, ${n+1} de ${sl.length}`;$('bAnt').disabled=n===0;$('bSig').disabled=n===sl.length-1;mark();
+}
+const porHash=()=>{const i=sl.findIndex(v=>'#'+v.id===location.hash);ir(i<0?Math.max(pos,0):i)};
+dots.forEach((x,i)=>x.onclick=()=>ir(V[i][1]));$('bAnt').onclick=()=>ir(pos-1);$('bSig').onclick=()=>ir(pos+1);
+addEventListener('hashchange',porHash);
+addEventListener('keydown',e=>{if(dlg.open||e.target.matches?.('input')||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='ArrowRight'||e.key==='PageDown')ir(pos+1);if(e.key==='ArrowLeft'||e.key==='PageUp')ir(pos-1)});
+porHash();const navRO=new ResizeObserver(mark);navRO.observe(track);
+
+/* RMSE: ampliar el eje */
+const R=[['Siempre el promedio general',1.124],['Según la persona y la película',.943],['Recomendador completo',.928]];
+$('rmse').innerHTML=R.map(r=>`<div class="row"><p><span>${r[0]}</span><span>${r[1].toFixed(3)}</span></p><div><u></u></div></div>`).join('');
+tabs('zoom',['Eje desde 0','Eje ampliado'],z=>{
+  const lo=z?.9:0;document.querySelectorAll('#rmse u').forEach((u,i)=>u.style.width=(R[i][1]-lo)/(1.15-lo)*100+'%');
+  fade($('ztext'),z?'<p>El eje ahora empieza en 0.90. La última barra parece mucho menor que la segunda, aunque la diferencia sigue siendo de 0.015.</p>':'<p>Con el eje completo, las dos últimas opciones casi no se distinguen.</p>');
+});
+}
+</script></body></html>
